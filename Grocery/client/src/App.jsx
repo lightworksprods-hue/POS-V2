@@ -42,6 +42,7 @@ export default function App() {
   const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
   const [isMobileScannerOpen, setIsMobileScannerOpen] = useState(false);
   const [mobileScannedCart, setMobileScannedCart] = useState([]);
+  const [isCartBadgeAnimating, setIsCartBadgeAnimating] = useState(false);
   const mobileScannerSuccessRef = React.useRef(null);
   const activeTabRef = React.useRef(activeTab);
   const isMobileScannerOpenRef = React.useRef(isMobileScannerOpen);
@@ -64,6 +65,20 @@ export default function App() {
     const handleCartUpdate = (event) => setMobileScannedCart(event.detail || []);
     window.addEventListener('pos-cart-updated', handleCartUpdate);
     return () => window.removeEventListener('pos-cart-updated', handleCartUpdate);
+  }, []);
+
+  useEffect(() => {
+    let animationTimer;
+    const handleCartItemAdded = () => {
+      setIsCartBadgeAnimating(true);
+      window.clearTimeout(animationTimer);
+      animationTimer = window.setTimeout(() => setIsCartBadgeAnimating(false), 760);
+    };
+    window.addEventListener('pos-cart-item-added', handleCartItemAdded);
+    return () => {
+      window.removeEventListener('pos-cart-item-added', handleCartItemAdded);
+      window.clearTimeout(animationTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -470,7 +485,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          className="mobile-pos-nav-item mobile-pos-cart-nav"
+          className={`mobile-pos-nav-item mobile-pos-cart-nav${isCartBadgeAnimating ? ' is-cart-updated' : ''}`}
           onClick={() => activeTab === 'pos' ? window.dispatchEvent(new Event('focus-pos-cart')) : setActiveTab('pos')}
           aria-label="Open cart"
         >

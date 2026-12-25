@@ -68,8 +68,10 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
   const [showScannedCart, setShowScannedCart] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
   const [cameraBackdrop, setCameraBackdrop] = useState('');
+  const [showCartFlyAnimation, setShowCartFlyAnimation] = useState(false);
   const scanNoticeTimerRef = useRef(null);
   const cameraBackdropTimerRef = useRef(null);
+  const cartFlyAnimationTimerRef = useRef(null);
 
   onCloseRef.current = onClose;
   onScanSuccessRef.current = onScanSuccess;
@@ -83,6 +85,17 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
     setCameraError('');
     setShowScannedCart(false);
     setCameraBackdrop('');
+    setShowCartFlyAnimation(false);
+
+    const handleCartItemAdded = () => {
+      setScanNotice('Added to cart');
+      setShowCartFlyAnimation(true);
+      window.clearTimeout(scanNoticeTimerRef.current);
+      scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
+      window.clearTimeout(cartFlyAnimationTimerRef.current);
+      cartFlyAnimationTimerRef.current = window.setTimeout(() => setShowCartFlyAnimation(false), 760);
+    };
+    window.addEventListener('pos-cart-item-added', handleCartItemAdded);
 
     const startCamera = async () => {
       try {
@@ -103,7 +116,7 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
           { facingMode: 'environment' },
           {
             fps: 10,
-            qrbox: { width: 280, height: 160 },
+            qrbox: { width: 280, height: 280 },
             aspectRatio: 1.777778,
           },
           async (decodedText) => {
@@ -116,7 +129,7 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
 
             try {
               playBarcodeBeep();
-              setScanNotice(`Product scanned: ${code}`);
+              setScanNotice('Adding to cart...');
               window.clearTimeout(scanNoticeTimerRef.current);
               scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
               onScanSuccessRef.current(code);
@@ -162,7 +175,9 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
       isActive = false;
       window.clearTimeout(scanResetTimerRef.current);
       window.clearTimeout(scanNoticeTimerRef.current);
+      window.clearTimeout(cartFlyAnimationTimerRef.current);
       window.clearInterval(cameraBackdropTimerRef.current);
+      window.removeEventListener('pos-cart-item-added', handleCartItemAdded);
       cameraBackdropTimerRef.current = null;
       setCameraBackdrop('');
       const scanner = scannerRef.current;
@@ -209,11 +224,11 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
       setCameraError(`Barcode found: ${decodedText}`);
       await photoScanner.clear().catch(() => {});
       playBarcodeBeep();
-      setScanNotice(`Product scanned: ${decodedText}`);
+      setScanNotice('Adding to cart...');
       window.clearTimeout(scanNoticeTimerRef.current);
       scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
       onScanSuccessRef.current(decodedText);
-      onCloseRef.current();
+      window.setTimeout(() => onCloseRef.current(), 760);
     } catch (error) {
       console.warn('Barcode photo scan failed:', error);
       setCameraError('Barcode was not clear. Take another photo with the barcode in focus.');
@@ -236,8 +251,22 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
           />
         )}
         <div id="camera-reader"></div>
+        <div className="camera-scan-blur camera-scan-blur-top" aria-hidden="true"></div>
+        <div className="camera-scan-blur camera-scan-blur-bottom" aria-hidden="true"></div>
+        <div className="camera-scan-blur camera-scan-blur-left" aria-hidden="true"></div>
+        <div className="camera-scan-blur camera-scan-blur-right" aria-hidden="true"></div>
         <div id="camera-photo-reader" className="camera-photo-reader" aria-hidden="true"></div>
         {scanNotice && <div className="camera-scan-notice" role="status">✓ {scanNotice}</div>}
+        {showCartFlyAnimation && (
+          <div className="camera-cart-fly" aria-hidden="true">
+            <span className="camera-cart-fly-product">
+              <svg viewBox="0 0 24 24"><path d="m7 8 5-4 5 4v10H7V8Zm3 10v-5h4v5M5 8h14" /></svg>
+            </span>
+            <span className="camera-cart-fly-cart">
+              <svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
+            </span>
+          </div>
+        )}
         {showScannedCart && (
           <aside className="camera-scanned-cart" aria-label="Scanned products">
             <div className="camera-scanned-cart-header">

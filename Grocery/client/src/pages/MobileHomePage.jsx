@@ -25,6 +25,17 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
   const [isTodayTransactionsOpen, setIsTodayTransactionsOpen] = useState(false);
   const [todayTransactions, setTodayTransactions] = useState([]);
   const [isTodayTransactionsLoading, setIsTodayTransactionsLoading] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isLogoutConfirmOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setIsLogoutConfirmOpen(false);
+      if (event.key === 'Enter') onNavigate('logout');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLogoutConfirmOpen, onNavigate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,16 +63,6 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
   const salesTrend = Array.isArray(stats?.salesTrend) && stats.salesTrend.length
     ? stats.salesTrend.map((value) => Number(value || 0))
     : [0, 0, 0, 0, 0, 0, salesTotal];
-  const trendMin = Math.min(...salesTrend);
-  const trendMax = Math.max(...salesTrend);
-  const trendRange = trendMax - trendMin || 1;
-  const trendCoordinates = salesTrend.map((value, index) => {
-    const x = salesTrend.length === 1 ? 6 : (index / (salesTrend.length - 1)) * 112 + 4;
-    const y = 34 - ((value - trendMin) / trendRange) * 27;
-    return { x: x.toFixed(1), y: y.toFixed(1) };
-  });
-  const trendPoints = trendCoordinates.map(({ x, y }) => `${x},${y}`).join(' ');
-  const trendAreaPoints = `${trendPoints} 116,38 4,38`;
   const latestSales = salesTrend[salesTrend.length - 1] || 0;
   const previousSales = salesTrend[salesTrend.length - 2] || 0;
   const isTrendRising = latestSales >= previousSales;
@@ -110,9 +111,7 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
             <button
               type="button"
               aria-label="Sign out"
-              onClick={() => {
-                if (window.confirm('Are you sure you want to sign out?')) onNavigate('logout');
-              }}
+              onClick={() => setIsLogoutConfirmOpen(true)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h5M15 16l4-4-4-4M19 12H9" /></svg>
             </button>
@@ -175,20 +174,9 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
         <div className="mobile-home-month-card">
           <span>Today’s Sales</span>
           <AnimatedNumber as="strong" value={salesTotal} pageKey="home" format={formatCurrency} />
-          <b>{today.estimatedProfit ? `+${formatCurrency(today.estimatedProfit)} profit` : 'Keep growing your business'}</b>
           <span className={`mobile-home-trend-badge ${isTrendRising ? 'is-rising' : 'is-falling'}`}>
             <span aria-hidden="true">{isTrendRising ? '↗' : '↘'}</span> {trendPercent.toFixed(1)}%
           </span>
-          <div className={`mobile-home-sales-trend ${isTrendRising ? 'is-rising' : 'is-falling'}`} aria-label={isTrendRising ? 'Sales are increasing' : 'Sales are not increasing'}>
-            <svg viewBox="0 0 120 40" role="img" aria-hidden="true">
-              <path className="mobile-home-sales-trend-grid" d="M4 38h112" />
-              <polygon className="mobile-home-sales-trend-area" points={trendAreaPoints} />
-              <polyline points={trendPoints} />
-              {trendCoordinates.map(({ x, y }, index) => (
-                <circle key={index} cx={x} cy={y} r="2.2" />
-              ))}
-            </svg>
-          </div>
         </div>
       </div>
 
@@ -240,6 +228,34 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
               ))}
             </div>
             <button className="mobile-home-transactions-close" type="button" onClick={() => setIsTodayTransactionsOpen(false)}>Close</button>
+          </div>
+        </div>
+      )}
+
+      {isLogoutConfirmOpen && (
+        <div className="modal-overlay logout-overlay" onMouseDown={() => setIsLogoutConfirmOpen(false)}>
+          <div
+            className="modal-dialog logout-dialog mobile-logout-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-logout-dialog-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div className="modal-title" id="mobile-logout-dialog-title">Confirm sign out</div>
+              <button className="modal-close-btn" type="button" onClick={() => setIsLogoutConfirmOpen(false)} aria-label="Close">×</button>
+            </div>
+            <div className="modal-body logout-body">
+              <div className="logout-icon" aria-hidden="true">↪</div>
+              <div>
+                <h2>Sign out of JAT POS?</h2>
+                <p>Your current session will be ended securely.</p>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" type="button" onClick={() => setIsLogoutConfirmOpen(false)}>Cancel</button>
+              <button className="btn btn-primary logout-confirm-btn" type="button" onClick={() => onNavigate('logout')}>Sign out</button>
+            </div>
           </div>
         </div>
       )}

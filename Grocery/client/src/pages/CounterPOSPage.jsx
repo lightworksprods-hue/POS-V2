@@ -537,6 +537,10 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
       }
     });
 
+    window.dispatchEvent(new CustomEvent('pos-cart-item-added', {
+      detail: { productName: product.name, quantity: quantityToAdd },
+    }));
+
     setSearchQuery('');
   };
 

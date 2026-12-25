@@ -27,6 +27,7 @@ export default function LoginPage() {
 
   return (
     <div
+      className="login-page"
       style={{
         minHeight: '100vh',
         display: 'flex',
@@ -84,7 +85,7 @@ export default function LoginPage() {
               id="username"
               type="text"
               required
-              className="form-control"
+              className="form-control login-input"
               placeholder="Enter your cashier username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -100,7 +101,7 @@ export default function LoginPage() {
               id="password"
               type="password"
               required
-              className="form-control"
+              className="form-control login-input"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -110,11 +111,11 @@ export default function LoginPage() {
           <button
             id="btn-login"
             type="submit"
-            className="btn btn-primary"
+            className={`btn login-submit ${isLoading ? 'is-loading' : ''}`}
             style={{ width: '100%', marginTop: '12px', padding: '12px', fontSize: '15px' }}
             disabled={isLoading}
           >
-            {isLoading ? 'Signing in...' : 'Sign In'}
+            {isLoading ? <><span className="login-button-spinner" aria-hidden="true" /> Signing in...</> : 'Sign In'}
           </button>
         </form>
 
