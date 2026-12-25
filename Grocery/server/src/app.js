@@ -10,6 +10,8 @@ const inventoryRoutes = require('./routes/inventoryRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const cashRoutes = require('./routes/cashRoutes');
 const customerRoutes = require('./routes/customerRoutes');
+const hardwareRoutes = require('./routes/hardwareRoutes');
+const creditRoutes = require('./routes/creditRoutes');
 
 const app = express();
 
@@ -41,6 +43,16 @@ app.use(cors({
 
 app.use(express.json({ limit: '3mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(self), microphone=()',
+  });
+  next();
+});
 
 // Lightweight health checks for Render and Better Stack. These intentionally
 // do not query the database so monitoring can distinguish app uptime from DB health.
@@ -65,6 +77,8 @@ app.use('/api/sales', saleRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/cash', cashRoutes);
 app.use('/api/customers', customerRoutes);
+app.use('/api/hardware', hardwareRoutes);
+app.use('/api/credits', creditRoutes);
 app.use('/api', reportRoutes);
 
 // 404 Handler

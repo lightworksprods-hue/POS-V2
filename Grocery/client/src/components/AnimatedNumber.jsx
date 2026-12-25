@@ -29,7 +29,10 @@ export default function AnimatedNumber({
   ));
 
   useEffect(() => {
-    if (!shouldAnimate) return undefined;
+    if (!shouldAnimate) {
+      setDisplayValue(target);
+      return undefined;
+    }
 
     let elapsed = 0;
     const timer = window.setInterval(() => {

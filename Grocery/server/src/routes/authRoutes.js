@@ -5,11 +5,14 @@ const webauthnController = require('../controllers/webauthnController');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { validate } = require('../middleware/errorHandler');
 const { loginValidator, registerValidator, updateUserValidator } = require('../validators');
+const rateLimit = require('../middleware/rateLimit');
+const loginRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, key: (req) => `${req.ip}:${String(req.body?.username || '').toLowerCase()}` });
+const biometricRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, key: (req) => `${req.ip}:${String(req.body?.username || '').toLowerCase()}` });
 
 // Public
-router.post('/login', loginValidator, validate, authController.login);
-router.post('/webauthn/authentication-options', webauthnController.authenticationOptions);
-router.post('/webauthn/authentication-verify', webauthnController.verifyAuthentication);
+router.post('/login', loginRateLimit, loginValidator, validate, authController.login);
+router.post('/webauthn/authentication-options', biometricRateLimit, webauthnController.authenticationOptions);
+router.post('/webauthn/authentication-verify', biometricRateLimit, webauthnController.verifyAuthentication);
 
 // Protected
 router.get('/me', authenticate, authController.getMe);

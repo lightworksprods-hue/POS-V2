@@ -17,6 +17,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return;
 
+  const requestUrl = new URL(event.request.url);
+  if (
+    requestUrl.pathname.startsWith('/@vite/')
+    || requestUrl.pathname.startsWith('/@react-refresh')
+    || requestUrl.pathname.startsWith('/src/')
+    || requestUrl.pathname.startsWith('/node_modules/')
+  ) return;
+
   // Browsers request video files in byte ranges. A 206 Partial Content
   // response cannot be stored in CacheStorage, so let range requests pass
   // through to the network instead of attempting cache.put().
@@ -25,7 +33,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const requestUrl = new URL(event.request.url);
   const isNavigation = event.request.mode === 'navigate' || requestUrl.pathname === '/' || requestUrl.pathname === '/index.html';
 
   // Always prefer the newest HTML document so it cannot reference stale,

@@ -39,30 +39,14 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
 
   useEffect(() => {
     let cancelled = false;
-    const loadStats = () => Promise.all([
-      api.getDashboardStats(),
-      // Use the same daily summary as the Transactions page for the amount
-      // shown in the home card. This keeps both screens synchronized.
-      api.getSales({ startDate: getTodayInput(), endDate: getTodayInput(), page: 1, limit: 1 }),
-    ])
-      .then(([dashboardResponse, transactionsResponse]) => {
+    const loadStats = () => api.getDashboardStats()
+      .then((dashboardResponse) => {
         if (cancelled) return;
         const dashboardData = dashboardResponse.data || {};
-        const transactionSummary = transactionsResponse.data?.summary;
-        const transactionTotal = Number(transactionSummary?.totalAmount);
-        const transactionCount = Number(transactionsResponse.data?.total);
-        const hasTransactionSummary = Number.isFinite(transactionTotal);
-        setStats({
-          ...dashboardData,
-          today: {
-            ...(dashboardData.today || {}),
-            ...(hasTransactionSummary ? {
-              salesTotal: transactionTotal,
-              grossSalesTotal: transactionTotal,
-              transactionCount: Number.isFinite(transactionCount) ? transactionCount : dashboardData.today?.transactionCount,
-            } : {}),
-          },
-        });
+        // The dashboard endpoint already applies the selected browser
+        // timezone and legacy-total fallback. Do not overwrite its amount
+        // with a differently scoped transaction-summary request.
+        setStats(dashboardData);
       })
       .catch(() => {
         if (!cancelled) setStats({});

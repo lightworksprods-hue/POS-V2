@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const { processCheckout } = require('../services/saleService');
 const { createAuditLog } = require('../services/auditService');
 const { generateRefundNumber } = require('../utils/formatters');
+const { getDateRange } = require('../utils/dateRanges');
 
 // Process new POS checkout
 exports.checkout = async (req, res, next) => {
@@ -152,22 +153,9 @@ exports.getSales = async (req, res, next) => {
       where.status = status;
     }
     if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) {
-        const start = new Date(startDate);
-        if (Number.isNaN(start.getTime())) {
-          return res.status(400).json({ success: false, message: 'Invalid start date.' });
-        }
-        where.createdAt.gte = start;
-      }
-      if (endDate) {
-        const end = new Date(endDate);
-        if (Number.isNaN(end.getTime())) {
-          return res.status(400).json({ success: false, message: 'Invalid end date.' });
-        }
-        end.setHours(23, 59, 59, 999);
-        where.createdAt.lte = end;
-      }
+      const range = getDateRange(startDate, endDate, req.query.timezone || 'UTC');
+      if (!range) return res.status(400).json({ success: false, message: 'Invalid date range.' });
+      where.createdAt = { gte: range.start, lte: range.end };
     }
 
     const take = Math.min(parseInt(limit, 10) || 50, 100);
@@ -206,6 +194,22 @@ exports.getSales = async (req, res, next) => {
       prisma.sale.groupBy({ by: ['paymentMethod'], where, _sum: { totalAmount: true }, _count: { _all: true } }),
     ]);
 
+    let totalAmount = Number(amountSummary._sum.totalAmount || 0);
+    if (totalAmount === 0 && totalCount > 0) {
+      const legacySales = await prisma.sale.findMany({
+        where,
+        select: {
+          totalAmount: true,
+          items: { select: { lineTotal: true } },
+        },
+      });
+      totalAmount = legacySales.reduce((sum, sale) => {
+        const recordedTotal = Number(sale.totalAmount || 0);
+        if (recordedTotal !== 0) return sum + recordedTotal;
+        return sum + sale.items.reduce((itemTotal, item) => itemTotal + Number(item.lineTotal || 0), 0);
+      }, 0);
+    }
+
     res.json({
       success: true,
       data: {
@@ -214,7 +218,7 @@ exports.getSales = async (req, res, next) => {
         page: parseInt(page, 10) || 1,
         pages: Math.ceil(totalCount / take),
         summary: {
-          totalAmount: amountSummary._sum.totalAmount || 0,
+          totalAmount,
           completed: statusSummary.find((item) => item.status === 'COMPLETED')?._count._all || 0,
           refunded: statusSummary.filter((item) => ['REFUNDED', 'PARTIALLY_REFUNDED'].includes(item.status)).reduce((sum, item) => sum + item._count._all, 0),
           paymentMethods: paymentSummary.map((item) => ({

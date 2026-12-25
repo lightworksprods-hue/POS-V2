@@ -1,30 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import { formatCurrency } from '../utils/formatters';
 import AnimatedNumber from '../components/AnimatedNumber';
-
-const STORAGE_KEY = 'jat-pos-utang-records';
-
-function loadRecords() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
-}
+import { api } from '../services/api';
 
 export default function UtangTrackerPage() {
-  const [records, setRecords] = useState(loadRecords);
+  const [records, setRecords] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [form, setForm] = useState({ name: '', phone: '', amount: '', dueDate: '', note: '' });
   const [payingId, setPayingId] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState('');
 
-  const saveRecords = (nextRecords) => {
-    setRecords(nextRecords);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords));
-  };
+  React.useEffect(() => {
+    let active = true;
+    api.getCredits()
+      .then((response) => { if (active) setRecords(response.data || []); })
+      .catch((error) => { if (active) setErrorMessage(error.message || 'Unable to load customer credit records.'); })
+      .finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const outstanding = useMemo(
     () => records.filter((record) => record.status !== 'PAID'),
@@ -38,41 +34,37 @@ export default function UtangTrackerPage() {
 
   const updateForm = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
 
-  const addRecord = (event) => {
+  const addRecord = async (event) => {
     event.preventDefault();
     const amount = Number(form.amount);
     if (!form.name.trim() || !Number.isFinite(amount) || amount <= 0) return;
-    saveRecords([{
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      amount,
-      dueDate: form.dueDate,
-      note: form.note.trim(),
-      status: 'OPEN',
-      createdAt: new Date().toISOString(),
-    }, ...records]);
-    setForm({ name: '', phone: '', amount: '', dueDate: '', note: '' });
-    setIsAdding(false);
+    try {
+      const response = await api.createCredit({ name: form.name.trim(), phone: form.phone.trim(), amount, dueDate: form.dueDate, note: form.note.trim() });
+      setRecords((current) => [response.data, ...current]);
+      setForm({ name: '', phone: '', amount: '', dueDate: '', note: '' });
+      setIsAdding(false);
+      setErrorMessage('');
+    } catch (error) { setErrorMessage(error.message || 'Unable to save customer credit.'); }
   };
 
-  const markPaid = (id) => saveRecords(records.map((record) => record.id === id ? { ...record, status: 'PAID', paidAt: new Date().toISOString() } : record));
-  const payPartially = (id) => {
+  const markPaid = async (id) => {
+    try {
+      const response = await api.markCreditPaid(id);
+      setRecords((current) => current.map((record) => record.id === id ? { ...record, ...response.data } : record));
+    } catch (error) { setErrorMessage(error.message || 'Unable to mark this credit as paid.'); }
+  };
+  const payPartially = async (id) => {
     const payment = Number(paymentAmount);
     const record = records.find((item) => item.id === id);
-    const balance = Number(record?.amount || 0);
     if (!record || !Number.isFinite(payment) || payment <= 0) return;
 
-    const remaining = Math.max(0, Math.round((balance - payment) * 100) / 100);
-    saveRecords(records.map((item) => item.id === id
-      ? remaining === 0
-        ? { ...item, status: 'PAID', paidAt: new Date().toISOString() }
-        : { ...item, amount: remaining, status: 'OPEN', updatedAt: new Date().toISOString() }
-      : item));
-    setPayingId(null);
-    setPaymentAmount('');
+    try {
+      const response = await api.payCredit(id, payment);
+      setRecords((current) => current.map((item) => item.id === id ? { ...item, ...response.data } : item));
+      setPayingId(null);
+      setPaymentAmount('');
+    } catch (error) { setErrorMessage(error.message || 'Unable to record this payment.'); }
   };
-  const removeRecord = (id) => saveRecords(records.filter((record) => record.id !== id));
 
   return (
     <section className="utang-page" aria-label="Utang tracker">
@@ -93,6 +85,8 @@ export default function UtangTrackerPage() {
         <small>{outstanding.length} unpaid account{outstanding.length === 1 ? '' : 's'}</small>
       </div>
 
+      {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
+
       {isAdding && (
         <form className="utang-form" onSubmit={addRecord}>
           <h2>Add customer utang</h2>
@@ -111,7 +105,7 @@ export default function UtangTrackerPage() {
       </div>
 
       <div className="utang-list">
-        {visibleRecords.length === 0 ? (
+        {isLoading ? <div className="utang-empty">Loading customer balances…</div> : visibleRecords.length === 0 ? (
           <div className="utang-empty">No utang records yet. Add a customer balance to begin.</div>
         ) : visibleRecords.map((record) => (
           <article className={`utang-record ${record.status === 'PAID' ? 'is-paid' : ''}`} key={record.id}>

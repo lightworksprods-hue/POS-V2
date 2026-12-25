@@ -1,5 +1,6 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const DEVICE_ID_KEY = 'mona_device_id';
+const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 async function request(endpoint, options = {}) {
   const token = localStorage.getItem('pos_token');
@@ -80,6 +81,7 @@ export const api = {
     const cleanParams = Object.fromEntries(
       Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
     );
+    if (cleanParams.startDate || cleanParams.endDate) cleanParams.timezone = getTimeZone();
     const qs = new URLSearchParams(cleanParams).toString();
     return request(`/sales${qs ? `?${qs}` : ''}`);
   },
@@ -109,7 +111,7 @@ export const api = {
   getInventorySummary: () => request('/inventory/summary'),
   adjustStock: (payload) => request('/inventory/adjust', { method: 'POST', body: JSON.stringify(payload) }),
   getMovements: (params = {}) => {
-    const qs = new URLSearchParams(params).toString();
+    const qs = new URLSearchParams({ ...params, timezone: getTimeZone() }).toString();
     return request(`/inventory/movements${qs ? `?${qs}` : ''}`);
   },
 
@@ -129,4 +131,10 @@ export const api = {
   getSubscriptionStatus: () => request('/subscription/status'),
   getSubscriptionPayments: () => request('/subscription/payments'),
   recordSubscriptionPayment: (payload) => request('/subscription/payments', { method: 'POST', body: JSON.stringify(payload) }),
+
+  // Customer credit / utang
+  getCredits: () => request('/credits'),
+  createCredit: (payload) => request('/credits', { method: 'POST', body: JSON.stringify(payload) }),
+  payCredit: (id, amount) => request(`/credits/${id}/payments`, { method: 'POST', body: JSON.stringify({ amount }) }),
+  markCreditPaid: (id) => request(`/credits/${id}/mark-paid`, { method: 'POST' }),
 };

@@ -1,40 +1,5 @@
 const prisma = require('../config/db');
-
-function getTimeZoneParts(date, timeZone) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date).reduce((parts, part) => {
-    if (part.type !== 'literal') parts[part.type] = Number(part.value);
-    return parts;
-  }, {});
-}
-
-function getTimeZoneOffset(date, timeZone) {
-  const parts = getTimeZoneParts(date, timeZone);
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - date.getTime();
-}
-
-function getTodayRange(timeZone) {
-  const now = new Date();
-  const parts = getTimeZoneParts(now, timeZone);
-  const localMidnight = Date.UTC(parts.year, parts.month - 1, parts.day);
-  const start = new Date(localMidnight - getTimeZoneOffset(new Date(localMidnight), timeZone));
-  const nextLocalMidnight = localMidnight + 24 * 60 * 60 * 1000;
-  const end = new Date(nextLocalMidnight - getTimeZoneOffset(new Date(nextLocalMidnight), timeZone) - 1);
-  return { start, end };
-}
-
-function getDateKey(date, timeZone) {
-  const parts = getTimeZoneParts(date, timeZone);
-  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
-}
+const { getDateRange, getDateKey, getTimeZoneParts, getTodayRange } = require('../utils/dateRanges');
 
 // Dashboard summary cards & quick stats
 exports.getDashboardStats = async (req, res, next) => {
@@ -63,8 +28,14 @@ exports.getDashboardStats = async (req, res, next) => {
     };
     // Keep dashboard totals in the database instead of loading every sale and
     // line item into the Node.js process.
-    const [salesSummary, completedSalesSummary, itemSummary, profitSummary, refundSummary] = await Promise.all([
-      prisma.sale.aggregate({ where: todaySalesWhere, _sum: { totalAmount: true } }),
+    const [todaySales, completedSalesSummary, itemSummary, profitSummary, refundSummary] = await Promise.all([
+      prisma.sale.findMany({
+        where: todaySalesWhere,
+        select: {
+          totalAmount: true,
+          items: { select: { lineTotal: true } },
+        },
+      }),
       prisma.sale.aggregate({ where: saleWhere, _count: { _all: true } }),
       prisma.saleItem.aggregate({ where: { sale: saleWhere }, _sum: { quantity: true } }),
       prisma.$queryRaw`
@@ -82,7 +53,14 @@ exports.getDashboardStats = async (req, res, next) => {
       prisma.refund.aggregate({ where: { sale: saleWhere }, _sum: { amount: true } }),
     ]);
 
-    const grossTodaySalesTotal = Number(salesSummary._sum.totalAmount || 0);
+    // Some older completed orders may have a zero totalAmount even though
+    // their sale items contain the actual amount. Use the recorded total when
+    // present and fall back to the item totals for those legacy rows.
+    const grossTodaySalesTotal = todaySales.reduce((total, sale) => {
+      const recordedTotal = Number(sale.totalAmount || 0);
+      if (recordedTotal !== 0) return total + recordedTotal;
+      return total + sale.items.reduce((itemTotal, item) => itemTotal + Number(item.lineTotal || 0), 0);
+    }, 0);
     const todayItemsSold = Number(itemSummary._sum.quantity || 0);
     let todayEstimatedProfit = Number(profitSummary[0]?.profit || 0);
     const todayRefundedTotal = Number(refundSummary._sum.amount || 0);
@@ -170,33 +148,32 @@ exports.getReports = async (req, res, next) => {
   try {
     const { period = 'daily', startDate, endDate } = req.query;
 
-    let start = new Date();
-    let end = new Date();
-    end.setHours(23, 59, 59, 999);
+    const timeZone = req.query.timezone || 'UTC';
+    let start;
+    let end;
 
     if (startDate || endDate) {
       if (!startDate || !endDate) {
         return res.status(400).json({ success: false, message: 'Both startDate and endDate are required.' });
       }
-      start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(endDate);
-      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      const range = getDateRange(startDate, endDate, timeZone);
+      if (!range) {
         return res.status(400).json({ success: false, message: 'Invalid report date range.' });
       }
-      if (start > end) {
-        return res.status(400).json({ success: false, message: 'Report start date cannot be after end date.' });
-      }
-      end.setHours(23, 59, 59, 999);
+      ({ start, end } = range);
     } else {
       if (period === 'daily') {
-        start.setHours(0, 0, 0, 0);
+        ({ start, end } = getTodayRange(timeZone));
       } else if (period === 'weekly') {
+        start = new Date();
+        end = new Date();
         start.setDate(start.getDate() - 7);
-        start.setHours(0, 0, 0, 0);
       } else if (period === 'monthly') {
+        start = new Date();
+        end = new Date();
         start.setDate(start.getDate() - 30);
-        start.setHours(0, 0, 0, 0);
+      } else {
+        ({ start, end } = getTodayRange(timeZone));
       }
     }
 
@@ -247,7 +224,7 @@ exports.getReports = async (req, res, next) => {
     let estimatedGrossProfit = 0;
 
     sales.forEach((s) => {
-      const saleDate = new Date(s.createdAt).toISOString().slice(0, 10);
+      const saleDate = getDateKey(new Date(s.createdAt), timeZone);
       totalRevenue += Number(s.totalAmount);
       totalDiscount += Number(s.itemDiscountTotal) + Number(s.orderDiscountTotal);
       totalTax += Number(s.taxTotal);
@@ -267,7 +244,7 @@ exports.getReports = async (req, res, next) => {
       cashier.transactions += 1;
       cashier.sales += Number(s.totalAmount);
 
-      const hour = new Date(s.createdAt).getHours();
+      const hour = getTimeZoneParts(new Date(s.createdAt), timeZone).hour;
       const hourBucket = peakHoursMap.get(hour) || { hour, transactions: 0, sales: 0 };
       hourBucket.transactions += 1;
       hourBucket.sales += Number(s.totalAmount);
@@ -311,7 +288,7 @@ exports.getReports = async (req, res, next) => {
     });
     const totalRefunded = refunds.reduce((sum, r) => sum + Number(r.amount), 0);
     refunds.forEach((refund) => {
-      const refundDate = new Date(refund.createdAt).toISOString().slice(0, 10);
+      const refundDate = getDateKey(new Date(refund.createdAt), timeZone);
       const daily = dailySalesMap.get(refundDate) || { date: refundDate, totalSales: 0, profit: 0 };
       daily.totalSales -= Number(refund.amount);
       daily.profit -= Number(refund.amount);

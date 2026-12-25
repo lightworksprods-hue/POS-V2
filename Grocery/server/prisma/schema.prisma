@@ -42,6 +42,11 @@ enum CashMovementType {
   CASH_IN
 }
 
+enum CreditStatus {
+  OPEN
+  PAID
+}
+
 enum MovementType {
   SALE
   RESTOCK
@@ -72,6 +77,34 @@ model User {
   webAuthnCredentials WebAuthnCredential[]
 
   @@map("users")
+}
+
+model CreditRecord {
+  id        String          @id @default(uuid())
+  name      String
+  phone     String?
+  amount    Decimal         @db.Decimal(12, 2)
+  dueDate   DateTime?
+  note      String?
+  status    CreditStatus    @default(OPEN)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  paidAt    DateTime?
+  payments  CreditPayment[]
+
+  @@index([status, createdAt])
+  @@map("credit_records")
+}
+
+model CreditPayment {
+  id        String       @id @default(uuid())
+  creditId  String
+  amount    Decimal      @db.Decimal(12, 2)
+  createdAt DateTime     @default(now())
+  credit    CreditRecord @relation(fields: [creditId], references: [id], onDelete: Cascade)
+
+  @@index([creditId, createdAt])
+  @@map("credit_payments")
 }
 
 model WebAuthnCredential {
