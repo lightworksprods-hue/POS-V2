@@ -6730,6 +6730,52 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   animation: login-button-spin .7s linear infinite;
 }
 
+.login-fingerprint-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  border-color: #8fc9e8;
+  color: #0b4d91;
+}
+
+.login-fingerprint-icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(5, 39, 79, 0.18);
+}
+
+.login-fingerprint-icon img {
+  display: block;
+  width: 27px;
+  height: 27px;
+  object-fit: cover;
+}
+
+.login-fingerprint-enroll {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  color: var(--secondary-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.login-fingerprint-enroll input {
+  accent-color: #0b7fb4;
+}
+
 @keyframes login-button-sheen {
   to { background-position: -220% 0; }
 }
@@ -8993,7 +9039,8 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   .utang-partial-form input { width: 100%; min-height: 30px; box-sizing: border-box; padding: 0 6px; border: 1px solid #c8d4ec; border-radius: 7px; color: #102248; font-size: 11px; }
   .utang-partial-form button { padding: 6px 8px; }
   .utang-partial-form .utang-cancel-payment { padding: 2px; background: transparent; color: #71809a; font-size: 9px; }
-  .utang-record-side .utang-delete { padding: 0 4px; background: transparent; color: #8b99b0; font-size: 18px; }
+  .utang-record { position: relative; }
+  .utang-record-side .utang-delete { position: absolute; right: 14px; bottom: 11px; padding: 0 4px; background: transparent; color: #8b99b0; font-size: 18px; }
   .utang-record.is-paid { opacity: .62; }
   .utang-record.is-paid .utang-record-side b { color: #14834d; }
   .utang-record.is-paid .utang-record-side span { color: #14834d; font-size: 10px; font-weight: 900; }
@@ -9866,6 +9913,15 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
 .shortcut-menu-options button.is-active {
   border-color: #7ceafa;
   background: #079bc3;
+}
+
+.shortcut-menu-options button.is-danger {
+  color: #c52f45;
+}
+
+.shortcut-menu-options button.is-danger:hover {
+  background: #fff0f2;
+  color: #a51f35;
 }
 
 .shortcut-menu-index {

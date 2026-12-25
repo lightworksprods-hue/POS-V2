@@ -1,15 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const webauthnController = require('../controllers/webauthnController');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { validate } = require('../middleware/errorHandler');
 const { loginValidator, registerValidator, updateUserValidator } = require('../validators');
 
 // Public
 router.post('/login', loginValidator, validate, authController.login);
+router.post('/webauthn/authentication-options', webauthnController.authenticationOptions);
+router.post('/webauthn/authentication-verify', webauthnController.verifyAuthentication);
 
 // Protected
 router.get('/me', authenticate, authController.getMe);
+router.post('/webauthn/registration-options', authenticate, webauthnController.registrationOptions);
+router.post('/webauthn/registration-verify', authenticate, webauthnController.verifyRegistration);
 
 // Admin-only user management
 router.get('/users', authenticate, requireRole('ADMIN'), authController.getUsers);

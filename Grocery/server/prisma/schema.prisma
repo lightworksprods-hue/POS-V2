@@ -69,8 +69,37 @@ model User {
   cashMovements      CashMovement[]
   subscriptionPayments SubscriptionPayment[] @relation("AdminSubscriptionPayments")
   recordedSubscriptionPayments SubscriptionPayment[] @relation("RecordedSubscriptionPayments")
+  webAuthnCredentials WebAuthnCredential[]
 
   @@map("users")
+}
+
+model WebAuthnCredential {
+  id           String   @id @default(uuid())
+  userId       String
+  credentialId String   @unique
+  publicKey    Bytes
+  counter      BigInt   @default(0)
+  transports   String?
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("webauthn_credentials")
+}
+
+model WebAuthnChallenge {
+  challenge  String   @id
+  userId     String
+  type       String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
 }
 
 model SubscriptionPayment {

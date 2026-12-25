@@ -72,14 +72,22 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth_change', handleAuthChange);
   }, [token]);
 
-  const login = async (username, password) => {
-    const res = await api.login({ username, password, ...getDeviceIdentity() });
-    const { token: receivedToken, user: receivedUser } = res.data;
+  const completeLogin = (session) => {
+    const { token: receivedToken, user: receivedUser } = session;
     setToken(receivedToken);
     setUser(receivedUser);
     localStorage.setItem('pos_token', receivedToken);
     localStorage.setItem('pos_user', JSON.stringify(receivedUser));
     return receivedUser;
+  };
+
+  const authenticate = async (username, password) => {
+    const res = await api.login({ username, password, ...getDeviceIdentity() });
+    return res.data;
+  };
+
+  const login = async (username, password) => {
+    return completeLogin(await authenticate(username, password));
   };
 
   const logout = () => {
@@ -93,7 +101,7 @@ export function AuthProvider({ children }) {
   const isAdmin = user?.role === 'ADMIN' || isSuperAdmin;
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, isAdmin, isSuperAdmin }}>
+    <AuthContext.Provider value={{ user, token, loading, login, authenticate, completeLogin, logout, isAdmin, isSuperAdmin }}>
       {children}
     </AuthContext.Provider>
   );

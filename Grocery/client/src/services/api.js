@@ -41,6 +41,10 @@ async function request(endpoint, options = {}) {
 export const api = {
   // Auth
   login: (credentials) => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  getFingerprintRegistrationOptions: () => request('/auth/webauthn/registration-options', { method: 'POST' }),
+  verifyFingerprintRegistration: (payload) => request('/auth/webauthn/registration-verify', { method: 'POST', body: JSON.stringify(payload) }),
+  getFingerprintAuthenticationOptions: (username) => request('/auth/webauthn/authentication-options', { method: 'POST', body: JSON.stringify({ username }) }),
+  verifyFingerprintAuthentication: (payload) => request('/auth/webauthn/authentication-verify', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: () => request('/auth/me'),
   getUsers: () => request('/auth/users'),
   createUser: (userData) => request('/auth/users', { method: 'POST', body: JSON.stringify(userData) }),

@@ -399,6 +399,7 @@ export default function App() {
     { tab: 'utang', label: 'Utang Tracker', available: !isSuperAdmin },
     { tab: 'reports', label: 'Reports & Stats', available: isAdmin },
     { tab: 'settings', label: 'Settings', available: isAdmin },
+    { tab: 'logout', label: 'Sign out', available: true },
   ].filter((item) => item.available);
 
   return (
@@ -437,8 +438,12 @@ export default function App() {
                 <button
                   type="button"
                   key={item.tab}
-                  className={activeTab === item.tab ? 'is-active' : ''}
-                  onClick={() => { setActiveTab(item.tab); setIsShortcutMenuOpen(false); }}
+                  className={`${activeTab === item.tab ? 'is-active' : ''}${item.tab === 'logout' ? ' is-danger' : ''}`.trim()}
+                  onClick={() => {
+                    setIsShortcutMenuOpen(false);
+                    if (item.tab === 'logout') logout();
+                    else setActiveTab(item.tab);
+                  }}
                 >
                   <span className="shortcut-menu-index">{index + 1}</span>
                   <span>{item.label}</span>

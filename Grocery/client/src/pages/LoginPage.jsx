@@ -1,27 +1,69 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import AlertToast from '../components/AlertToast';
+import { api } from '../services/api';
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, authenticate, completeLogin } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [enableFingerprint, setEnableFingerprint] = useState(false);
+  const [isFingerprintLoading, setIsFingerprintLoading] = useState(false);
+
+  const getDeviceId = () => localStorage.getItem('mona_device_id');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     setErrorMessage('');
 
+    let temporarySession = null;
     try {
-      await login(username.trim(), password);
+      if (!enableFingerprint) {
+        await login(username.trim(), password);
+      } else {
+        temporarySession = await authenticate(username.trim(), password);
+        localStorage.setItem('pos_token', temporarySession.token);
+        const optionsResponse = await api.getFingerprintRegistrationOptions();
+        const registrationResponse = await startRegistration({ optionsJSON: optionsResponse.data });
+        await api.verifyFingerprintRegistration({
+          response: registrationResponse,
+          challenge: optionsResponse.data.challenge,
+        });
+        completeLogin(temporarySession);
+      }
     } catch (err) {
+      if (temporarySession) localStorage.removeItem('pos_token');
       setErrorMessage(err.code === 'DEVICE_NOT_AUTHORIZED'
         ? 'This device is not authorized. Ask an administrator to approve it.'
         : (err.message || 'Invalid username or password.'));
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleFingerprintLogin = async () => {
+    setIsFingerprintLoading(true);
+    setErrorMessage('');
+    try {
+      if (!username.trim()) throw new Error('Enter your username first.');
+      if (!window.PublicKeyCredential) throw new Error('Fingerprint login is not supported by this browser.');
+      const optionsResponse = await api.getFingerprintAuthenticationOptions(username.trim());
+      const authenticationResponse = await startAuthentication({ optionsJSON: optionsResponse.data });
+      const response = await api.verifyFingerprintAuthentication({
+        username: username.trim(),
+        deviceId: getDeviceId(),
+        response: authenticationResponse,
+        challenge: optionsResponse.data.challenge,
+      });
+      completeLogin(response.data);
+    } catch (err) {
+      setErrorMessage(err.message || 'Fingerprint login failed.');
+    } finally {
+      setIsFingerprintLoading(false);
     }
   };
 
@@ -117,6 +159,21 @@ export default function LoginPage() {
           >
             {isLoading ? <><span className="login-button-spinner" aria-hidden="true" /> Signing in...</> : 'Sign In'}
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary login-fingerprint-button"
+            onClick={handleFingerprintLogin}
+            disabled={isLoading || isFingerprintLoading}
+          >
+            <span className="login-fingerprint-icon" aria-hidden="true">
+              <img src="/finger.jpg" alt="" />
+            </span>
+            <span>{isFingerprintLoading ? 'Checking fingerprint…' : 'Sign in with fingerprint'}</span>
+          </button>
+          <label className="login-fingerprint-enroll">
+            <input type="checkbox" checked={enableFingerprint} onChange={(event) => setEnableFingerprint(event.target.checked)} />
+            Enable fingerprint login on this device
+          </label>
         </form>
 
       </div>
