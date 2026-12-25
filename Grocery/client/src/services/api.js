@@ -110,7 +110,10 @@ export const api = {
   },
 
   // Dashboard, Reports & Settings
-  getDashboardStats: () => request('/dashboard'),
+  getDashboardStats: () => {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return request(`/dashboard?timezone=${encodeURIComponent(timezone || 'UTC')}`);
+  },
   getReports: (params = {}) => {
     const qs = new URLSearchParams(params).toString();
     return request(`/reports${qs ? `?${qs}` : ''}`);

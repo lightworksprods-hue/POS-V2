@@ -25,13 +25,21 @@ import {
   retryFailedSales,
 } from './utils/offlineStore';
 
+const APP_TABS = ['home', 'pos', 'products', 'inventory', 'cash', 'transactions', 'price-checker', 'utang', 'reports', 'settings'];
+
+function getInitialActiveTab() {
+  const storedTab = localStorage.getItem('mona-active-tab');
+  const isMobile = window.matchMedia?.('(max-width: 1024px)').matches;
+
+  if (!APP_TABS.includes(storedTab)) return isMobile ? 'home' : 'pos';
+  if (isMobile && storedTab === 'pos') return 'home';
+  if (!isMobile && storedTab === 'home') return 'pos';
+  return storedTab;
+}
+
 export default function App() {
   const { user, loading, isAdmin, isSuperAdmin, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState(() => {
-    const storedTab = localStorage.getItem('mona-active-tab');
-    if (window.matchMedia?.('(max-width: 1024px)').matches && (!storedTab || storedTab === 'pos')) return 'home';
-    return storedTab || 'pos';
-  });
+  const [activeTab, setActiveTab] = useState(getInitialActiveTab);
   const [cashDrawerOpen, setCashDrawerOpen] = useState(null);
   const [storeInfo, setStoreInfo] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem('mona-theme') || 'light');
@@ -59,6 +67,15 @@ export default function App() {
     mobileScannerSuccessRef.current = onScanSuccess;
     if (openPOS) setActiveTab('pos');
     setIsMobileScannerOpen(true);
+  };
+
+  const openMobileCart = () => {
+    // The scanner is an overlay above the POS page. Close it first so the
+    // bottom-nav Cart action always takes the user to the cart immediately.
+    mobileScannerSuccessRef.current = null;
+    if (isMobileScannerOpenRef.current) setIsMobileScannerOpen(false);
+    setActiveTab('pos');
+    window.setTimeout(() => window.dispatchEvent(new Event('focus-pos-cart')), 0);
   };
 
   useEffect(() => {
@@ -485,8 +502,8 @@ export default function App() {
         </button>
         <button
           type="button"
-          className={`mobile-pos-nav-item mobile-pos-cart-nav${isCartBadgeAnimating ? ' is-cart-updated' : ''}`}
-          onClick={() => activeTab === 'pos' ? window.dispatchEvent(new Event('focus-pos-cart')) : setActiveTab('pos')}
+          className={`mobile-pos-nav-item mobile-pos-cart-nav${activeTab === 'pos' ? ' is-active' : ''}${isCartBadgeAnimating ? ' is-cart-updated' : ''}`}
+          onClick={openMobileCart}
           aria-label="Open cart"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>

@@ -1,13 +1,54 @@
 const prisma = require('../config/db');
 
+function getTimeZoneParts(date, timeZone) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date).reduce((parts, part) => {
+    if (part.type !== 'literal') parts[part.type] = Number(part.value);
+    return parts;
+  }, {});
+}
+
+function getTimeZoneOffset(date, timeZone) {
+  const parts = getTimeZoneParts(date, timeZone);
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - date.getTime();
+}
+
+function getTodayRange(timeZone) {
+  const now = new Date();
+  const parts = getTimeZoneParts(now, timeZone);
+  const localMidnight = Date.UTC(parts.year, parts.month - 1, parts.day);
+  const start = new Date(localMidnight - getTimeZoneOffset(new Date(localMidnight), timeZone));
+  const nextLocalMidnight = localMidnight + 24 * 60 * 60 * 1000;
+  const end = new Date(nextLocalMidnight - getTimeZoneOffset(new Date(nextLocalMidnight), timeZone) - 1);
+  return { start, end };
+}
+
+function getDateKey(date, timeZone) {
+  const parts = getTimeZoneParts(date, timeZone);
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
 // Dashboard summary cards & quick stats
 exports.getDashboardStats = async (req, res, next) => {
   try {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
+    const requestedTimeZone = req.query.timezone || 'UTC';
+    let timeZone = requestedTimeZone;
+    let todayStart;
+    let todayEnd;
+    try {
+      ({ start: todayStart, end: todayEnd } = getTodayRange(timeZone));
+    } catch {
+      timeZone = 'UTC';
+      ({ start: todayStart, end: todayEnd } = getTodayRange(timeZone));
+    }
 
     const saleWhere = {
       deletedAt: null,
@@ -28,7 +69,10 @@ exports.getDashboardStats = async (req, res, next) => {
           AND s."deletedAt" IS NULL
           AND s."status" IN ('COMPLETED', 'PARTIALLY_REFUNDED')
       `,
-      prisma.refund.aggregate({ where: { createdAt: { gte: todayStart, lte: todayEnd } }, _sum: { amount: true } }),
+      // Only subtract refunds belonging to sales in today's window. A refund
+      // created today can belong to an older sale and must not erase today's
+      // sales total.
+      prisma.refund.aggregate({ where: { sale: saleWhere }, _sum: { amount: true } }),
     ]);
 
     const grossTodaySalesTotal = Number(salesSummary._sum.totalAmount || 0);
@@ -63,9 +107,9 @@ exports.getDashboardStats = async (req, res, next) => {
     const salesTrend = Array.from({ length: 7 }, (_, index) => {
       const day = new Date(trendStart);
       day.setDate(trendStart.getDate() + index);
-      const key = day.toISOString().slice(0, 10);
+      const key = getDateKey(day, timeZone);
       return trendSales
-        .filter((sale) => new Date(sale.createdAt).toISOString().slice(0, 10) === key)
+        .filter((sale) => getDateKey(new Date(sale.createdAt), timeZone) === key)
         .reduce((total, sale) => total + Number(sale.totalAmount || 0), 0);
     });
 

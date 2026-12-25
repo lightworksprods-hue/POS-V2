@@ -18,6 +18,8 @@ export default function UtangTrackerPage() {
   const [isAdding, setIsAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [form, setForm] = useState({ name: '', phone: '', amount: '', dueDate: '', note: '' });
+  const [payingId, setPayingId] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
 
   const saveRecords = (nextRecords) => {
     setRecords(nextRecords);
@@ -55,6 +57,21 @@ export default function UtangTrackerPage() {
   };
 
   const markPaid = (id) => saveRecords(records.map((record) => record.id === id ? { ...record, status: 'PAID', paidAt: new Date().toISOString() } : record));
+  const payPartially = (id) => {
+    const payment = Number(paymentAmount);
+    const record = records.find((item) => item.id === id);
+    const balance = Number(record?.amount || 0);
+    if (!record || !Number.isFinite(payment) || payment <= 0) return;
+
+    const remaining = Math.max(0, Math.round((balance - payment) * 100) / 100);
+    saveRecords(records.map((item) => item.id === id
+      ? remaining === 0
+        ? { ...item, status: 'PAID', paidAt: new Date().toISOString() }
+        : { ...item, amount: remaining, status: 'OPEN', updatedAt: new Date().toISOString() }
+      : item));
+    setPayingId(null);
+    setPaymentAmount('');
+  };
   const removeRecord = (id) => saveRecords(records.filter((record) => record.id !== id));
 
   return (
@@ -104,8 +121,39 @@ export default function UtangTrackerPage() {
               {record.note && <p>{record.note}</p>}
             </div>
             <div className="utang-record-side">
+              {record.status !== 'PAID' && <small className="utang-balance-label">Remaining</small>}
               <b>{formatCurrency(record.amount)}</b>
-              {record.status === 'PAID' ? <span>PAID</span> : <button type="button" onClick={() => markPaid(record.id)}>Mark paid</button>}
+              <div className="utang-payment-actions">
+              {record.status === 'PAID' ? <span className="utang-paid-label">PAID</span> : (
+                <>
+                  <button type="button" className="utang-settle-button" onClick={() => markPaid(record.id)}>Mark paid</button>
+                  {payingId === record.id ? (
+                    <form className="utang-partial-form" onSubmit={(event) => { event.preventDefault(); payPartially(record.id); }}>
+                      <label htmlFor={`partial-payment-${record.id}`}>Payment amount</label>
+                      <div>
+                      <input
+                        id={`partial-payment-${record.id}`}
+                        type="number"
+                        min="0.01"
+                        max={record.amount}
+                        step="0.01"
+                        value={paymentAmount}
+                        onChange={(event) => setPaymentAmount(event.target.value)}
+                        placeholder="0.00"
+                        aria-label={`Partial payment for ${record.name}`}
+                        autoFocus
+                        required
+                      />
+                      <button type="submit">Apply</button>
+                      </div>
+                      <button type="button" className="utang-cancel-payment" onClick={() => { setPayingId(null); setPaymentAmount(''); }}>Cancel</button>
+                    </form>
+                  ) : (
+                    <button type="button" className="utang-partial-button" onClick={() => { setPayingId(record.id); setPaymentAmount(''); }}>Pay part</button>
+                  )}
+                </>
+              )}
+              </div>
               <button type="button" className="utang-delete" onClick={() => removeRecord(record.id)} aria-label={`Delete ${record.name}`}>×</button>
             </div>
           </article>
