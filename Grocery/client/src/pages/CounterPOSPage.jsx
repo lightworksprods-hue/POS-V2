@@ -23,7 +23,7 @@ function formatTenderedInput(value, showDecimals = false) {
   return decimal === undefined ? groupedWhole : `${groupedWhole}.${decimal}`;
 }
 
-export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpenCashDrawer }) {
+export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpenCashDrawer, onOpenMobileMenu }) {
   const { isAdmin, user } = useAuth();
   const [registerClock, setRegisterClock] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,6 +51,21 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   const [lastAddedProductId, setLastAddedProductId] = useState(null);
   const [quantityDrafts, setQuantityDrafts] = useState({});
   const [orderDiscountPercent, setOrderDiscountPercent] = useState(0);
+
+  useEffect(() => {
+    const handleMobileBarcode = (event) => {
+      const code = event.detail;
+      if (typeof code === 'string' && code.trim()) handleProductSubmit(null, code.trim());
+    };
+    window.addEventListener('pos-barcode-scanned', handleMobileBarcode);
+    return () => window.removeEventListener('pos-barcode-scanned', handleMobileBarcode);
+  }, []);
+
+  useEffect(() => {
+    const focusCart = () => document.querySelector('.summary-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.addEventListener('focus-pos-cart', focusCart);
+    return () => window.removeEventListener('focus-pos-cart', focusCart);
+  }, []);
 
   // Payment State
   const [paymentMethod, setPaymentMethod] = useState('CASH');
@@ -94,6 +109,13 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
     } catch {
       // Session storage may be unavailable in restricted browser contexts.
     }
+    window.dispatchEvent(new CustomEvent('pos-cart-updated', {
+      detail: cart.map((item) => ({
+        id: `${item.product.id}-${item.isReward ? 'reward' : 'regular'}`,
+        name: item.product.name,
+        quantity: item.quantity,
+      })),
+    }));
   }, [cart]);
 
   // Keep the destructive history action out of the visible cashier toolbar.
@@ -229,12 +251,15 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
       return;
     }
     try {
-      const response = await api.lookupCustomer(phone);
+      const digits = phone.replace(/\D/g, '');
+      const response = digits.length === 13
+        ? await api.lookupCustomerByBarcode(phone)
+        : await api.lookupCustomer(phone);
       setLoyaltyCustomer(response.data);
       setCustomerRewards(response.rewards || []);
       setSelectedRewardId('');
       if (response.data?.fullName) setCustomerName(response.data.fullName);
-      setCustomerLookupMessage(response.data ? `${response.data.pointsBalance} points available` : 'New customer — points will start after this sale.');
+      setCustomerLookupMessage(response.data ? `${response.data.pointsBalance} points available` : 'This number does not have a loyalty card yet.');
     } catch (error) {
       setLoyaltyCustomer(null);
       setCustomerRewards([]);
@@ -758,9 +783,13 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
     <div className={`pos-workspace ${posLocked ? 'is-locked' : ''} ${isProductSearchOpen ? 'is-search-open' : ''}`} aria-disabled={posLocked}>
       <CameraScannerModal
         isOpen={isCameraScannerOpen && !posLocked}
+        cartItems={cart.map((item) => ({
+          id: `${item.product.id}-${item.isReward ? 'reward' : 'regular'}`,
+          name: item.product.name,
+          quantity: item.quantity,
+        }))}
         onClose={() => setIsCameraScannerOpen(false)}
         onScanSuccess={(code) => {
-          setIsCameraScannerOpen(false);
           handleProductSubmit(null, code);
         }}
       />
@@ -852,6 +881,48 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
             </div>
 
             <div className="payment-modal-body">
+              <div className={`payment-loyalty-section ${isCustomerDetailsExpanded ? 'is-expanded' : ''}`}>
+                <button
+                  type="button"
+                  className="payment-loyalty-toggle"
+                  onClick={() => setIsCustomerDetailsExpanded((expanded) => !expanded)}
+                  aria-expanded={isCustomerDetailsExpanded}
+                >
+                  <span>Customer has a loyalty card?</span>
+                  <strong className="payment-loyalty-chevron" aria-hidden="true" />
+                </button>
+                {isCustomerDetailsExpanded && (
+                  <div className="payment-loyalty-fields">
+                    <label className="field-label" htmlFor="modal-customer-phone">Loyalty card / phone number</label>
+                    <input
+                      id="modal-customer-phone"
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={11}
+                      className="form-control"
+                      placeholder="Enter card or phone number"
+                      value={customerPhone}
+                      onChange={(event) => {
+                        setCustomerPhone(event.target.value.replace(/\D/g, '').slice(0, 11));
+                        setLoyaltyCustomer(null);
+                        setCustomerLookupMessage('');
+                      }}
+                      onBlur={handleCustomerLookup}
+                    />
+                    <label className="field-label" htmlFor="modal-customer-name">Full name</label>
+                    <input
+                      id="modal-customer-name"
+                      type="text"
+                      className="form-control"
+                      placeholder="Enter customer full name"
+                      value={customerName}
+                      onChange={(event) => setCustomerName(event.target.value)}
+                      maxLength={100}
+                    />
+                    {customerLookupMessage && <small className={loyaltyCustomer ? 'customer-points-success' : 'customer-points-hint'}>{customerLookupMessage}</small>}
+                  </div>
+                )}
+              </div>
               <label className="field-label">Payment method</label>
               <div className="payment-method-selector">
                 {['CASH', 'GCASH', 'QRPH'].map((method) => (
@@ -932,7 +1003,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
             <div className="payment-modal-footer">
               <button type="button" className="btn btn-secondary" onClick={() => setIsPaymentModalOpen(false)}>Cancel</button>
               <button type="button" className="btn btn-checkout" onClick={handleCheckout} disabled={!isPaymentValid || isSubmitting}>
-                {isSubmitting ? 'Processing...' : 'Complete payment'}
+                {isSubmitting ? 'Processing...' : 'Confirm'}
               </button>
             </div>
             <div className="payment-modal-hint">Enter complete payment &nbsp; • &nbsp; Esc close</div>
@@ -1085,18 +1156,9 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
                   <span>QTY <b>{lastScannedItem.quantity}</b></span>
                   <span>BARCODE <b>{lastScannedItem.product.barcode || '—'}</b></span>
                 </div>
-                <button type="button" className="legacy-camera-scan-button" onClick={() => setIsCameraScannerOpen(true)} disabled={posLocked}>
-                  Scan next item with camera
-                </button>
               </div>
             ) : (
-              <div className="legacy-scan-idle" aria-live="polite">
-                <span>NO ITEMS ADDED</span>
-                <strong>Scan or add a product to begin</strong>
-                <button type="button" className="legacy-camera-scan-button" onClick={() => setIsCameraScannerOpen(true)} disabled={posLocked}>
-                  Scan with camera
-                </button>
-              </div>
+              <div className="legacy-scan-idle" aria-live="polite" aria-label="Ready for product entry" />
             )}
           </div>
           <div className="legacy-register-readout">
@@ -1107,6 +1169,42 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
             )}
           </div>
         </div>
+
+        <section className="mobile-manual-add" aria-label="Add product manually">
+          <div className="mobile-manual-add-heading">
+            <div>
+              <strong>Add product manually</strong>
+              <span>Search by name, SKU, or barcode</span>
+            </div>
+            <span className="mobile-manual-add-cart" aria-hidden="true">🛒</span>
+          </div>
+          <input
+            type="search"
+            className="mobile-manual-add-input"
+            placeholder="Search products..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            aria-label="Search products to add"
+          />
+          {searchQuery.trim() && (
+            <div className="mobile-manual-add-results">
+              {visibleSearchProducts.length > 0 ? visibleSearchProducts.map((product) => (
+                <button
+                  type="button"
+                  key={product.id}
+                  onClick={() => addProductToCart(product)}
+                  disabled={maxPaidQuantity(product) < 1}
+                >
+                  <span>
+                    <strong>{product.name}</strong>
+                    <small>{product.sku || product.barcode || 'No SKU'} · Stock: {product.stockQuantity}</small>
+                  </span>
+                  <b>+</b>
+                </button>
+              )) : <p>No matching products found.</p>}
+            </div>
+          )}
+        </section>
 
         {/* Messages */}
         {errorMessage && (
@@ -1198,11 +1296,43 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
       </section>
       </div>
 
+      <section className="mobile-manual-add mobile-cart-search" aria-label="Add product manually">
+        <input
+          type="search"
+          className="mobile-manual-add-input"
+          placeholder="Search products..."
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          aria-label="Search products to add"
+        />
+        <button
+          type="button"
+          className="mobile-cart-checkout"
+          onClick={() => setIsPaymentModalOpen(true)}
+          disabled={cart.length === 0 || posLocked}
+        >
+          Checkout
+        </button>
+        {searchQuery.trim() && (
+          <div className="mobile-manual-add-results">
+            {visibleSearchProducts.length > 0 ? visibleSearchProducts.map((product) => (
+              <button type="button" key={product.id} onClick={() => addProductToCart(product)} disabled={maxPaidQuantity(product) < 1}>
+                <span>
+                  <strong>{product.name}</strong>
+                  <small>{product.sku || product.barcode || 'No SKU'} · Stock: {product.stockQuantity}</small>
+                </span>
+                <b>+</b>
+              </button>
+            )) : <p>No matching products found.</p>}
+          </div>
+        )}
+      </section>
+
       {/* RIGHT SECTION: ORDER SUMMARY & CHECKOUT */}
       <section className="pos-panel summary-panel" aria-label="Order Summary and Checkout Section">
         <div className="pos-panel-header">
           <div className="legacy-summary-title">
-            <strong>TRANSACTION</strong>
+            <strong><span className="desktop-transaction-label">TRANSACTION</span><span className="mobile-cart-label">CART</span></strong>
           </div>
           <div className="legacy-summary-meta">
             <span>{(user?.fullName || user?.username || 'CASHIER').toUpperCase()}</span>
@@ -1345,10 +1475,11 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
             <input
               id="customer-phone"
               type="tel"
+              maxLength={11}
               className="form-control"
               placeholder="Phone number for points"
               value={customerPhone}
-              onChange={(event) => { setCustomerPhone(event.target.value); setLoyaltyCustomer(null); setCustomerRewards([]); setSelectedRewardId(''); setCustomerLookupMessage(''); }}
+              onChange={(event) => { setCustomerPhone(event.target.value.replace(/\D/g, '').slice(0, 11)); setLoyaltyCustomer(null); setCustomerRewards([]); setSelectedRewardId(''); setCustomerLookupMessage(''); }}
               onBlur={handleCustomerLookup}
             />
           <label className="field-label" htmlFor="customer-name">Full name <span className="optional-label">(optional)</span></label>
@@ -1368,7 +1499,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
               <div className="customer-reward-redemption-row">
                 <select id="customer-reward" className="form-control" value={selectedRewardId} onChange={(event) => setSelectedRewardId(event.target.value)}>
                   <option value="">Select a reward</option>
-                  {customerRewards.map((reward) => (
+                  {customerRewards.filter((reward) => reward.product).map((reward) => (
                     <option key={reward.id} value={reward.id} disabled={Number(reward.product.stockQuantity || 0) < 1 || Number(loyaltyCustomer.pointsBalance || 0) < reward.pointsCost}>
                       {reward.product.name} — {reward.pointsCost} pts{Number(reward.product.stockQuantity || 0) < 1 ? ' (out of stock)' : ''}
                     </option>

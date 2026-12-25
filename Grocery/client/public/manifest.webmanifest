@@ -9,9 +9,9 @@
   "theme_color": "#0b2d63",
   "icons": [
     {
-      "src": "/jat-pos-logo.svg",
-      "sizes": "720x220",
-      "type": "image/svg+xml",
+      "src": "/JAT POS LOGO.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ]

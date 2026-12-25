@@ -4,8 +4,8 @@
   "description": "Counter POS System Backend",
   "main": "src/server.js",
   "scripts": {
-    "start": "prisma migrate deploy && node src/server.js",
-    "dev": "nodemon src/server.js",
+    "start": "prisma generate && prisma migrate deploy && node src/server.js",
+    "dev": "prisma generate && prisma migrate deploy && nodemon src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",

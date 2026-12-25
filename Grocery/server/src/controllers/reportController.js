@@ -48,6 +48,7 @@ exports.getDashboardStats = async (req, res, next) => {
     });
 
     const lowStockAlerts = allProducts.filter((p) => p.stockQuantity <= p.minStockLevel);
+    const customerCount = await prisma.customer.count();
 
     // Recent 10 transactions
     const recentTransactions = await prisma.sale.findMany({
@@ -79,6 +80,7 @@ exports.getDashboardStats = async (req, res, next) => {
         },
         lowStockCount: lowStockAlerts.length,
         lowStockItems: lowStockAlerts.slice(0, 10),
+        customerCount,
         recentTransactions,
       },
     });

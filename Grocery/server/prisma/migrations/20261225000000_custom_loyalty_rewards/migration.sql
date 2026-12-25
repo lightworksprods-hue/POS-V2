@@ -1,0 +1,8 @@
+ALTER TABLE "loyalty_rewards"
+  ALTER COLUMN "productId" DROP NOT NULL;
+
+ALTER TABLE "loyalty_rewards"
+  ADD COLUMN IF NOT EXISTS "name" TEXT,
+  ADD COLUMN IF NOT EXISTS "description" TEXT,
+  ADD COLUMN IF NOT EXISTS "imageUrl" TEXT,
+  ADD COLUMN IF NOT EXISTS "stockQuantity" INTEGER NOT NULL DEFAULT 0;

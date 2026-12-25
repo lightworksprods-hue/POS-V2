@@ -1,5 +1,5 @@
-const CACHE_NAME = 'jat-pos-shell-v1';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/jat-pos-logo.svg'];
+const CACHE_NAME = 'jat-pos-shell-v2';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/JAT POS LOGO.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -16,6 +16,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return;
+
+  // Browsers request video files in byte ranges. A 206 Partial Content
+  // response cannot be stored in CacheStorage, so let range requests pass
+  // through to the network instead of attempting cache.put().
+  if (event.request.headers.has('range')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
 
   const requestUrl = new URL(event.request.url);
   const isNavigation = event.request.mode === 'navigate' || requestUrl.pathname === '/' || requestUrl.pathname === '/index.html';
@@ -40,9 +48,11 @@ self.addEventListener('fetch', (event) => {
       if (cached) return cached;
 
       return fetch(event.request).then((response) => {
-        if (response.ok && new URL(event.request.url).origin === self.location.origin) {
+        if (response.status === 200 && new URL(event.request.url).origin === self.location.origin) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          caches.open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, copy))
+            .catch(() => {});
         }
         return response;
       }).catch(() => {

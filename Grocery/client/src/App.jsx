@@ -2,8 +2,11 @@ import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { api } from './services/api';
 import CounterPOSPage from './pages/CounterPOSPage';
+import MobileHomePage from './pages/MobileHomePage';
+import UtangTrackerPage from './pages/UtangTrackerPage';
 import LoginPage from './pages/LoginPage';
 import PriceScannerPage from './pages/PriceScannerPage';
+import CameraScannerModal from './components/CameraScannerModal';
 
 const ProductsPage = lazy(() => import('./pages/ProductsPage'));
 const InventoryPage = lazy(() => import('./pages/InventoryPage'));
@@ -23,8 +26,12 @@ import {
 } from './utils/offlineStore';
 
 export default function App() {
-  const { user, loading, isAdmin, isSuperAdmin } = useAuth();
-  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('mona-active-tab') || 'pos');
+  const { user, loading, isAdmin, isSuperAdmin, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState(() => {
+    const storedTab = localStorage.getItem('mona-active-tab');
+    if (window.matchMedia?.('(max-width: 1024px)').matches && (!storedTab || storedTab === 'pos')) return 'home';
+    return storedTab || 'pos';
+  });
   const [cashDrawerOpen, setCashDrawerOpen] = useState(null);
   const [storeInfo, setStoreInfo] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem('mona-theme') || 'light');
@@ -33,6 +40,57 @@ export default function App() {
   const [failedSales, setFailedSales] = useState(() => getFailedSales().length);
   const [queueVersion, setQueueVersion] = useState(0);
   const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
+  const [isMobileScannerOpen, setIsMobileScannerOpen] = useState(false);
+  const [mobileScannedCart, setMobileScannedCart] = useState([]);
+  const [isMobileNavHidden, setIsMobileNavHidden] = useState(false);
+  const mobileNavIdleTimerRef = React.useRef(null);
+  const mobileNavLastScrollRef = React.useRef(0);
+
+  const openMobileScanner = () => {
+    setIsMobileNavHidden(false);
+    setActiveTab('pos');
+    setIsMobileScannerOpen(true);
+  };
+
+  useEffect(() => {
+    const handleCartUpdate = (event) => setMobileScannedCart(event.detail || []);
+    window.addEventListener('pos-cart-updated', handleCartUpdate);
+    return () => window.removeEventListener('pos-cart-updated', handleCartUpdate);
+  }, []);
+
+  useEffect(() => {
+    const resetIdleTimer = (showNavigation = true) => {
+      if (showNavigation) setIsMobileNavHidden(false);
+      window.clearTimeout(mobileNavIdleTimerRef.current);
+      mobileNavIdleTimerRef.current = window.setTimeout(() => {
+        setIsMobileNavHidden(true);
+      }, 120000);
+    };
+
+    const handleMobileScroll = () => {
+      const currentScroll = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+      const distance = currentScroll - mobileNavLastScrollRef.current;
+      if (currentScroll <= 8 || distance < -4) setIsMobileNavHidden(false);
+      else if (distance > 4) setIsMobileNavHidden(true);
+      mobileNavLastScrollRef.current = currentScroll;
+      resetIdleTimer(false);
+    };
+
+    const handleNavigationActivity = () => resetIdleTimer(true);
+
+    window.addEventListener('scroll', handleMobileScroll, { passive: true });
+    window.addEventListener('pointerdown', handleNavigationActivity, { passive: true });
+    window.addEventListener('touchstart', handleNavigationActivity, { passive: true });
+    window.addEventListener('keydown', handleNavigationActivity);
+    resetIdleTimer(false);
+    return () => {
+      window.removeEventListener('scroll', handleMobileScroll);
+      window.removeEventListener('pointerdown', handleNavigationActivity);
+      window.removeEventListener('touchstart', handleNavigationActivity);
+      window.removeEventListener('keydown', handleNavigationActivity);
+      window.clearTimeout(mobileNavIdleTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!user || isAdmin) return undefined;
@@ -121,9 +179,20 @@ export default function App() {
     localStorage.setItem('mona-active-tab', activeTab);
   }, [activeTab]);
 
+  // The dashboard Home screen is mobile-only. If the same browser switches
+  // back to desktop after saving Home in localStorage, return to the POS page
+  // instead of displaying an intentionally hidden mobile screen.
   useEffect(() => {
-    if (user && !isAdmin) setActiveTab('products');
-  }, [user, isAdmin]);
+    if (activeTab === 'home' && !window.matchMedia?.('(max-width: 1024px)').matches) {
+      setActiveTab('pos');
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (user && !isAdmin && !['home', 'pos', 'products', 'cash', 'transactions', 'price-checker', 'utang'].includes(activeTab)) {
+      setActiveTab('products');
+    }
+  }, [user, isAdmin, activeTab]);
 
   useEffect(() => {
     if (user) {
@@ -157,7 +226,7 @@ export default function App() {
       setActiveTab('reports');
       return;
     }
-    if (user && !isAdmin && !['pos', 'products', 'cash', 'transactions', 'price-checker'].includes(activeTab)) {
+    if (user && !isAdmin && !['home', 'pos', 'products', 'cash', 'transactions', 'price-checker', 'utang'].includes(activeTab)) {
       setActiveTab(cashDrawerOpen === false ? 'cash' : 'pos');
     }
   }, [user, isAdmin, isSuperAdmin, activeTab, cashDrawerOpen]);
@@ -248,12 +317,23 @@ export default function App() {
     { tab: 'inventory', label: 'Inventory', available: isAdmin },
     { tab: 'transactions', label: 'Transactions', available: isAdmin || user?.role === 'CASHIER' },
     { tab: 'cash', label: 'Cash Drawer', available: !isSuperAdmin },
+    { tab: 'utang', label: 'Utang Tracker', available: !isSuperAdmin },
     { tab: 'reports', label: 'Reports & Stats', available: isAdmin },
     { tab: 'settings', label: 'Settings', available: isAdmin },
   ].filter((item) => item.available);
 
   return (
     <div className={`app-container app-${activeTab}`}>
+      {isMobileScannerOpen && (
+        <CameraScannerModal
+          isOpen
+          cartItems={mobileScannedCart}
+          onClose={() => setIsMobileScannerOpen(false)}
+          onScanSuccess={(code) => {
+            window.dispatchEvent(new CustomEvent('pos-barcode-scanned', { detail: code }));
+          }}
+        />
+      )}
       {isShortcutMenuOpen && (
         <div className="modal-overlay shortcut-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcut-menu-title" onMouseDown={() => setIsShortcutMenuOpen(false)}>
           <div className="shortcut-menu-dialog" onMouseDown={(event) => event.stopPropagation()}>
@@ -289,11 +369,26 @@ export default function App() {
           </div>
         )}
         <Suspense fallback={<div className="page-state">Loading page...</div>}>
+          {activeTab === 'home' && (
+            <MobileHomePage
+              user={user}
+              isAdmin={isAdmin}
+              onNavigate={(tab) => {
+                if (tab === 'logout') {
+                  logout();
+                  return;
+                }
+                if (tab === 'scan') openMobileScanner();
+                else setActiveTab(tab);
+              }}
+            />
+          )}
           {activeTab === 'pos' && !isSuperAdmin && (
             <CounterPOSPage
               storeInfo={storeInfo}
               cashDrawerOpen={cashDrawerOpen}
               onOpenCashDrawer={() => setActiveTab('cash')}
+              onOpenMobileMenu={() => setIsShortcutMenuOpen(true)}
             />
           )}
           {activeTab === 'price-checker' && !isSuperAdmin && (
@@ -303,12 +398,52 @@ export default function App() {
           {activeTab === 'inventory' && isAdmin && <InventoryPage />}
           {activeTab === 'transactions' && isAdmin && user && <TransactionsPage storeInfo={storeInfo} />}
           {activeTab === 'cash' && !isSuperAdmin && <CashDrawerPage onSessionChange={setCashDrawerOpen} />}
+          {activeTab === 'utang' && !isSuperAdmin && <UtangTrackerPage />}
           {activeTab === 'reports' && isAdmin && <ReportsPage storeInfo={storeInfo} />}
           {activeTab === 'settings' && isAdmin && (
             <SettingsPage storeInfo={storeInfo} onStoreUpdate={setStoreInfo} />
           )}
         </Suspense>
       </main>
+
+      <nav className={`mobile-pos-nav app-mobile-pos-nav ${isMobileNavHidden ? 'is-hidden' : ''}`} aria-label="Mobile POS navigation">
+        <button type="button" className={`mobile-pos-nav-item ${activeTab === 'home' ? 'is-active' : ''}`} onClick={() => setActiveTab('home')} aria-label="Home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" /></svg>
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-pos-nav-item mobile-pos-cart-nav"
+          onClick={() => activeTab === 'pos' ? window.dispatchEvent(new Event('focus-pos-cart')) : setActiveTab('pos')}
+          aria-label="Open cart"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
+          {mobileScannedCart.length > 0 && <b>{mobileScannedCart.length}</b>}
+          <span>Cart</span>
+        </button>
+        <button type="button" className="mobile-pos-scan" onClick={openMobileScanner} aria-label="Scan barcode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8M10 8v8M14 8v8M17 8v8" /></svg>
+          <span>Scan</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-pos-nav-item ${activeTab === 'utang' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('utang')}
+          aria-label="Open Utang Tracker"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 7h7a3 3 0 1 1 0 6H9a3 3 0 1 0 0 6h8M5 7h2M17 18h2" /></svg>
+          <span>Utang</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-pos-nav-item ${activeTab === 'settings' ? 'is-active' : ''}`}
+          onClick={() => isAdmin ? setActiveTab('settings') : setIsShortcutMenuOpen(true)}
+          aria-label="Open settings"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-.1-1.3 1.7-1.3-1.8-3.1-2 .8a8 8 0 0 0-2.2-1.3L15.3 3h-3.6l-.3 2.3a8 8 0 0 0-2.2 1.3l-2-.8-1.8 3.1 1.7 1.3a8 8 0 0 0 0 2.6l-1.7 1.3 1.8 3.1 2-.8a8 8 0 0 0 2.2 1.3l.3 2.3h3.6l.3-2.3a8 8 0 0 0 2.2-1.3l2 .8 1.8-3.1-1.7-1.3L20 12Z" /></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
     </div>
   );
 }

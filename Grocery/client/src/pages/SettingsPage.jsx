@@ -55,13 +55,14 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerForm, setCustomerForm] = useState({ fullName: '', phone: '' });
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
-  const [products, setProducts] = useState([]);
+  const [products] = useState([]);
   const [rewards, setRewards] = useState([]);
+  const [rewardsModalOpen, setRewardsModalOpen] = useState(false);
   const [subscriptionPayments, setSubscriptionPayments] = useState([]);
   const [subscriptionAdmins, setSubscriptionAdmins] = useState([]);
   const now = new Date();
   const [subscriptionForm, setSubscriptionForm] = useState({ adminId: '', amount: '650', billingYear: String(now.getFullYear()), billingMonth: String(now.getMonth() + 1), paidAt: now.toISOString().slice(0, 10), notes: '' });
-  const [rewardForm, setRewardForm] = useState({ productId: '', pointsCost: '' });
+  const [rewardForm, setRewardForm] = useState({ name: '', description: '', imageUrl: '', pointsCost: '', stockQuantity: '0' });
   const [newUser, setNewUser] = useState({
     username: '',
     fullName: '',
@@ -170,12 +171,8 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
 
   const loadRewards = async () => {
     try {
-      const [rewardResponse, productResponse] = await Promise.all([
-        api.getLoyaltyRewards(),
-        api.getProducts({ activeOnly: true }),
-      ]);
+      const rewardResponse = await api.getLoyaltyRewards();
       setRewards(rewardResponse.data || []);
-      setProducts(productResponse.data || []);
     } catch (err) {
       setErrorMessage(err.message || 'Failed to load loyalty rewards');
     }
@@ -186,7 +183,7 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
     setErrorMessage('');
     try {
       await api.createLoyaltyReward(rewardForm);
-      setRewardForm({ productId: '', pointsCost: '' });
+      setRewardForm({ name: '', description: '', imageUrl: '', pointsCost: '', stockQuantity: '0' });
       setSuccessMessage('Loyalty reward added.');
       loadRewards();
     } catch (err) {
@@ -204,7 +201,7 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
   };
 
   const handleDeleteReward = async (reward) => {
-    if (!window.confirm(`Remove ${reward.product.name} from the rewards catalog?`)) return;
+    if (!window.confirm(`Remove ${reward.name || reward.product?.name || 'this reward'} from the rewards catalog?`)) return;
     try {
       await api.deleteLoyaltyReward(reward.id);
       setSuccessMessage('Loyalty reward removed.');
@@ -212,6 +209,22 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
     } catch (err) {
       setErrorMessage(err.message || 'Failed to remove loyalty reward');
     }
+  };
+
+  const handleRewardImage = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('Please choose an image file.');
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      setErrorMessage('Reward images must be 1.5 MB or smaller.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setRewardForm((current) => ({ ...current, imageUrl: String(reader.result || '') }));
+    reader.readAsDataURL(file);
   };
 
   const updateDevice = async (device, changes) => {
@@ -553,8 +566,8 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
 
       {/* TAB 2: USER MANAGEMENT */}
       {activeTab === 'users' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '16px' }}>
-          <div className="pos-panel">
+        <div className="settings-users-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '16px' }}>
+          <div className="pos-panel settings-users-list-panel">
             <div className="pos-panel-header">
               <span className="pos-panel-title">System Staff Accounts</span>
             </div>
@@ -605,7 +618,7 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
             </div>
           </div>
 
-          <div className="pos-panel">
+          <div className="pos-panel settings-create-user-panel">
             <div className="pos-panel-header">
               <span className="pos-panel-title">Create New Staff User</span>
             </div>
@@ -661,8 +674,8 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
       )}
 
       {activeTab === 'customers' && (
-        <div className="pos-panel customer-management-panel">
-          <div className="pos-panel-header customer-management-header">
+        <div className="pos-panel customer-management-panel settings-customers-panel">
+          <div className="pos-panel-header customer-management-header settings-customers-header">
             <div>
               <span className="pos-panel-title">Customers & Loyalty Points</span>
               <p>View loyalty customers, print their barcode, and manage points.</p>
@@ -681,6 +694,23 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
               onKeyDown={(e) => { if (e.key === 'Enter') loadCustomers(); }}
             />
             <button className="btn btn-primary" onClick={() => loadCustomers()}>Search</button>
+          </div>
+          <div className="mobile-customer-list">
+            {customers.length === 0 ? <div className="empty-state">No loyalty customers found.</div> : customers.map((customer) => (
+              <article className="mobile-customer-card" key={`mobile-${customer.id}`}>
+                <div className="mobile-customer-heading">
+                  <strong>{customer.fullName || 'Unnamed customer'}</strong>
+                  <span className="customer-points-badge">{customer.pointsBalance} pts</span>
+                </div>
+                <div className="mobile-customer-row"><span>Phone</span><strong>{customer.phone}</strong></div>
+                <div className="mobile-customer-row"><span>Barcode</span><code>{customer.barcode}</code></div>
+                <div className="mobile-customer-stats">
+                  <span><small>Total spent</small><strong>{formatCurrency(customer.totalSpent)}</strong></span>
+                  <span><small>Sales</small><strong>{customer._count?.sales || 0}</strong></span>
+                  <button className="btn btn-secondary btn-sm" type="button" onClick={() => printCustomerBarcode(customer)}>Print barcode</button>
+                </div>
+              </article>
+            ))}
           </div>
           <div className="table-container">
             <table className="pos-table customer-table">
@@ -729,62 +759,99 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
       )}
 
       {activeTab === 'rewards' && (
-        <div className="loyalty-rewards-admin">
+        <div className="loyalty-rewards-admin settings-rewards-admin">
           <div className="pos-panel">
             <div className="pos-panel-header customer-management-header">
               <div>
-                <span className="pos-panel-title">Points Redemption Rules</span>
-                <p>Choose which products customers can claim and set the points required for one unit.</p>
+                <span className="pos-panel-title">Custom Reward Catalog</span>
+                <p>Create rewards independently from store products. Add an image, description, points cost, and available quantity.</p>
               </div>
             </div>
-            <form className="reward-create-form" onSubmit={handleCreateReward}>
-              <label className="field-label">Product
-                <select className="form-control" required value={rewardForm.productId} onChange={(e) => setRewardForm({ ...rewardForm, productId: e.target.value })}>
+            <form className="reward-create-form settings-reward-form" onSubmit={handleCreateReward}>
+              <label className="field-label">Reward name *<input className="form-control" required maxLength="120" value={rewardForm.name} onChange={(e) => setRewardForm({ ...rewardForm, name: e.target.value })} placeholder="e.g. 1 kg rice" /></label>
+              <label className="field-label">Description<textarea className="form-control" rows="2" maxLength="500" value={rewardForm.description} onChange={(e) => setRewardForm({ ...rewardForm, description: e.target.value })} placeholder="Describe what the customer receives" /></label>
+              <label className="field-label">Reward image<input className="form-control" type="file" accept="image/*" onChange={handleRewardImage} /></label>
+              {rewardForm.imageUrl && <img className="reward-image-preview" src={rewardForm.imageUrl} alt="Reward preview" />}
+              <label className="field-label">Available quantity<input className="form-control" type="number" min="0" step="1" value={rewardForm.stockQuantity} onChange={(e) => setRewardForm({ ...rewardForm, stockQuantity: e.target.value })} /></label>
+              <label className="field-label legacy-reward-product-field">Product
+                <select className="form-control" value={rewardForm.productId || ''} onChange={(e) => setRewardForm({ ...rewardForm, productId: e.target.value })}>
                   <option value="">Select a product</option>
                   {products.filter((product) => !rewards.some((reward) => reward.productId === product.id)).map((product) => (
                     <option key={product.id} value={product.id}>{product.name} — {formatCurrency(product.sellingPrice)}</option>
                   ))}
                 </select>
               </label>
-              <label className="field-label">Points required
+              <label className="field-label reward-points-field">Points required
                 <input className="form-control" type="number" min="1" step="1" required value={rewardForm.pointsCost} onChange={(e) => setRewardForm({ ...rewardForm, pointsCost: e.target.value })} placeholder="e.g. 100" />
               </label>
-              <button className="btn btn-primary" type="submit">Add reward</button>
+              <div className="settings-reward-actions">
+                <button className="btn btn-primary" type="submit">Add reward</button>
+                <button className="btn btn-secondary settings-rewards-view-button" type="button" onClick={() => setRewardsModalOpen(true)}>
+                  View rewards <span>{rewards.length}</span>
+                </button>
+              </div>
             </form>
           </div>
-          <div className="pos-panel">
-            <div className="table-container">
-              <table className="pos-table">
-                <thead><tr><th>Product</th><th>Points required</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody>
-                  {rewards.length === 0 ? <tr><td colSpan="5" className="empty-state">No rewards configured yet.</td></tr> : rewards.map((reward) => (
-                    <tr key={reward.id}>
-                      <td><strong>{reward.product.name}</strong><br /><small>{reward.product.sku}</small></td>
-                      <td><span className="customer-points-badge">{reward.pointsCost} pts</span></td>
-                      <td>{Number(reward.product.stockQuantity || 0).toLocaleString()}</td>
-                      <td>{reward.isActive ? 'Active' : 'Disabled'}</td>
-                      <td>
-                        <button className="btn btn-secondary btn-sm" onClick={() => handleToggleReward(reward)}>{reward.isActive ? 'Disable' : 'Enable'}</button>{' '}
-                        <button className="btn btn-danger btn-sm" onClick={() => handleDeleteReward(reward)}>Remove</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {rewardsModalOpen && (
+            <div className="modal-overlay settings-rewards-modal-overlay" onMouseDown={() => setRewardsModalOpen(false)}>
+              <div className="settings-rewards-modal" role="dialog" aria-modal="true" aria-labelledby="rewards-list-title" onMouseDown={(event) => event.stopPropagation()}>
+                <div className="settings-rewards-modal-header">
+                  <div>
+                    <h2 id="rewards-list-title">Configured rewards</h2>
+                    <p>{rewards.length ? `${rewards.length} reward${rewards.length === 1 ? '' : 's'} in the catalog` : 'No rewards configured yet.'}</p>
+                  </div>
+                  <button type="button" className="modal-close-btn" onClick={() => setRewardsModalOpen(false)} aria-label="Close rewards">×</button>
+                </div>
+                <div className="table-container settings-rewards-modal-table">
+                  <table className="pos-table">
+                    <thead><tr><th>Reward</th><th>Points</th><th>Quantity</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                      {rewards.length === 0 ? <tr><td colSpan="5" className="empty-state">No rewards configured yet.</td></tr> : rewards.map((reward) => (
+                        <tr key={reward.id}>
+                          <td>{reward.imageUrl && <img className="reward-table-image" src={reward.imageUrl} alt="" />}<strong>{reward.name || reward.product?.name || 'Untitled reward'}</strong>{reward.description && <><br /><small>{reward.description}</small></>}</td>
+                          <td><span className="customer-points-badge">{reward.pointsCost} pts</span></td>
+                          <td>{Number(reward.stockQuantity ?? reward.product?.stockQuantity ?? 0).toLocaleString()}</td>
+                          <td>{reward.isActive ? 'Active' : 'Disabled'}</td>
+                          <td>
+                            <button className="btn btn-secondary btn-sm" onClick={() => handleToggleReward(reward)}>{reward.isActive ? 'Disable' : 'Enable'}</button>{' '}
+                            <button className="btn btn-danger btn-sm" onClick={() => handleDeleteReward(reward)}>Remove</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
       {/* TAB 3: AUDIT LOGS */}
       {activeTab === 'devices' && (
-        <div className="pos-panel">
-          <div className="pos-panel-header">
+        <div className="pos-panel settings-devices-panel">
+          <div className="pos-panel-header settings-devices-header">
             <div>
               <span className="pos-panel-title">Cashier Device Authorization</span>
               <p style={{ margin: '4px 0 0', color: 'var(--secondary-text)', fontSize: '12px' }}>Only authorized devices can be used for cashier login. Unknown devices appear here after a login attempt.</p>
             </div>
             <button className="btn btn-secondary btn-sm" onClick={loadDevices}>Refresh</button>
+          </div>
+          <div className="mobile-device-list">
+            {devices.length === 0 ? <div className="empty-state">No devices have requested access yet.</div> : devices.map((device) => (
+              <article className="mobile-device-card" key={`mobile-${device.id}`}>
+                <div className="mobile-device-card-heading">
+                  <strong>{device.name}</strong>
+                  <span className={`device-status ${device.isAuthorized ? 'is-authorized' : 'is-pending'}`}>{device.isAuthorized ? 'Authorized' : 'Pending'}</span>
+                </div>
+                <div className="mobile-device-field"><span>Device ID</span><code>{device.deviceKey}</code></div>
+                <div className="mobile-device-field"><span>Last seen</span><strong>{device.lastSeenAt ? formatDateTime(device.lastSeenAt) : 'Never'}</strong></div>
+                <div className="mobile-device-actions">
+                  <button className={`btn btn-sm ${device.isAuthorized ? 'btn-secondary' : 'btn-primary'}`} onClick={() => updateDevice(device, { isAuthorized: !device.isAuthorized })}>{device.isAuthorized ? 'Revoke' : 'Authorize'}</button>
+                  {!device.isAuthorized && <button className="btn btn-danger btn-sm" onClick={() => rejectDevice(device)}>Reject</button>}
+                </div>
+              </article>
+            ))}
           </div>
           <div className="table-container">
             <table className="pos-table">

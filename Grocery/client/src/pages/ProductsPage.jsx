@@ -582,6 +582,32 @@ export default function ProductsPage() {
 
       {/* Products Table */}
       <div className="pos-panel">
+        <div className="mobile-products-list" aria-label="Products list">
+          {products.length === 0 ? (
+            <div className="mobile-product-empty">{isLoading ? 'Loading products...' : 'No products found.'}</div>
+          ) : paginatedProducts.map((p) => (
+            <article className="mobile-product-card" key={`mobile-${p.id}`}>
+              <div className="mobile-product-card-top">
+                <div>
+                  <strong>{p.name}</strong>
+                  <small>{p.category?.name || 'Unassigned'} · {p.sku || 'No SKU'}</small>
+                </div>
+                <b>{formatCurrency(p.sellingPrice)}</b>
+              </div>
+              <div className="mobile-product-card-details">
+                <span><small>Barcode</small><b>{p.barcode || '—'}</b></span>
+                <span><small>Cost</small><b>{formatCurrency(p.costPrice)}</b></span>
+                <span><small>Stock</small><b>{p.stockQuantity} {p.unit}</b></span>
+              </div>
+              <div className="mobile-product-card-footer">
+                <span className={`mobile-product-status ${p.isActive ? 'is-active' : ''}`}>{p.isActive ? 'Active' : 'Inactive'}</span>
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => printBarcode(p)}>Print label</button>
+                {isAdmin && <button className="btn btn-secondary btn-sm" type="button" onClick={() => handleOpenEdit(p)}>Edit</button>}
+                {isAdmin && <button className="btn btn-secondary btn-sm mobile-product-danger" type="button" onClick={() => handleDelete(p.id, p.name)}>{p.isActive ? 'Deactivate' : 'Delete'}</button>}
+              </div>
+            </article>
+          ))}
+        </div>
         <div className="table-container">
           <table className="pos-table" id="products-table">
             <thead>

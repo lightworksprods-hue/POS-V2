@@ -1,0 +1,208 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { api } from '../services/api';
+import { formatCurrency, formatDateTime } from '../utils/formatters';
+
+function ActionIcon({ type }) {
+  const paths = {
+    order: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 3.5h8M8 8h8M8 12h8M8 16h5" /></>,
+    products: <><path d="m4 8 8-4 8 4-8 4-8-4Z" /><path d="M4 8v8l8 4 8-4V8M12 12v8" /></>,
+    inventory: <><path d="M3 9.5 12 4l9 5.5v9.25a1.25 1.25 0 0 1-1.25 1.25H4.25A1.25 1.25 0 0 1 3 18.75V9.5Z" /><path d="M3 10h18M7 20v-6h3v6m4 0v-6h3v6" /></>,
+    report: <><path d="M5 3h14v18H5z" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
+  };
+  return <span aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">{paths[type] || paths.report}</svg></span>;
+}
+
+function getTodayInput() {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+}
+
+export default function MobileHomePage({ user, onNavigate, isAdmin }) {
+  const [stats, setStats] = useState(null);
+  const [activeStat, setActiveStat] = useState(0);
+  const carouselTouchStart = useRef(null);
+  const [isTodayTransactionsOpen, setIsTodayTransactionsOpen] = useState(false);
+  const [todayTransactions, setTodayTransactions] = useState([]);
+  const [isTodayTransactionsLoading, setIsTodayTransactionsLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadStats = () => api.getDashboardStats()
+      .then((response) => {
+        if (!cancelled) setStats(response.data || {});
+      })
+      .catch(() => {
+        if (!cancelled) setStats({});
+      });
+    loadStats();
+    const refreshTimer = window.setInterval(loadStats, 60000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshTimer);
+    };
+  }, []);
+
+  const today = stats?.today || {};
+  const displayName = user?.fullName || user?.username || 'Cashier';
+  const salesTotal = Number(today.salesTotal || 0);
+  const transactionCount = Number(today.transactionCount || 0);
+  const lowStockCount = Number(stats?.lowStockCount || 0);
+  const customerCount = Number(stats?.customerCount || 0);
+  const statSlides = [
+    { label: 'Inventory alerts', value: lowStockCount, note: lowStockCount ? 'Needs attention' : 'All stock is healthy' },
+    { label: 'Loyalty customers', value: customerCount, note: 'Registered customers' },
+    { label: 'Transactions today', value: transactionCount, note: transactionCount ? 'Completed today' : 'No transactions yet' },
+    { label: 'Items sold today', value: Number(today.itemsSold || 0), note: 'Units sold today' },
+  ];
+
+  useEffect(() => {
+    const carouselTimer = window.setInterval(() => {
+      setActiveStat((current) => (current + 1) % 4);
+    }, 4500);
+    return () => window.clearInterval(carouselTimer);
+  }, []);
+
+  const currentStat = statSlides[activeStat];
+
+  const openTodayTransactions = async () => {
+    setIsTodayTransactionsOpen(true);
+    setIsTodayTransactionsLoading(true);
+    try {
+      const date = getTodayInput();
+      const response = await api.getSales({ startDate: date, endDate: date, page: 1, limit: 20 });
+      setTodayTransactions(response.data?.sales || []);
+    } catch {
+      setTodayTransactions([]);
+    } finally {
+      setIsTodayTransactionsLoading(false);
+    }
+  };
+
+  return (
+    <section className="mobile-home-page" aria-label="Mobile dashboard">
+      <div className="mobile-home-hero">
+        <div className="mobile-home-topline">
+          <img className="mobile-home-brand-logo" src="/JAT POS LOGO.jpg" alt="JAT POS" />
+          <div className="mobile-home-top-actions">
+            <button type="button" aria-label="View today’s transaction history" title="Today’s transactions" onClick={openTodayTransactions}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8" /><path d="M12 8v5l3 2" /><path d="M18 3v4M16 5h4" /></svg>
+            </button>
+            <button
+              type="button"
+              aria-label="Sign out"
+              onClick={() => {
+                if (window.confirm('Are you sure you want to sign out?')) onNavigate('logout');
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h5M15 16l4-4-4-4M19 12H9" /></svg>
+            </button>
+          </div>
+        </div>
+        <h1>Good day, {displayName}! <span aria-hidden="true">👋</span></h1>
+
+        <div className="mobile-home-sales-card">
+          <div>
+            <span>Total Sales (Today)</span>
+            <strong>{formatCurrency(salesTotal)}</strong>
+            <small>— {transactionCount ? `${transactionCount} completed order${transactionCount === 1 ? '' : 's'}` : 'No completed orders yet'}</small>
+          </div>
+          <span className="mobile-home-store-icon" aria-hidden="true">▥</span>
+        </div>
+
+        <div
+          className="mobile-home-stat-carousel"
+          aria-label="Business summary"
+          onTouchStart={(event) => {
+            carouselTouchStart.current = event.changedTouches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(event) => {
+            const startX = carouselTouchStart.current;
+            const endX = event.changedTouches[0]?.clientX;
+            carouselTouchStart.current = null;
+            if (startX == null || endX == null || Math.abs(endX - startX) < 40) return;
+            setActiveStat((current) => (current + (endX < startX ? 1 : 3)) % 4);
+          }}
+        >
+          <div className="mobile-home-stat-card" key={currentStat.label}>
+            <div className="mobile-home-stat-content">
+              <span>{currentStat.label}</span>
+              <strong>{currentStat.value.toLocaleString()}</strong>
+              <small>{currentStat.note}</small>
+            </div>
+          </div>
+          <div className="mobile-home-stat-dots" role="tablist" aria-label="Summary cards">
+            {statSlides.map((slide, index) => (
+              <button
+                key={slide.label}
+                type="button"
+                className={index === activeStat ? 'is-active' : ''}
+                onClick={() => setActiveStat(index)}
+                aria-label={`Show ${slide.label}`}
+                aria-selected={index === activeStat}
+                role="tab"
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="mobile-home-month-card">
+          <span>Today’s Sales</span>
+          <strong>{formatCurrency(salesTotal)}</strong>
+          <b>{today.estimatedProfit ? `+${formatCurrency(today.estimatedProfit)} profit` : 'Keep growing your business'}</b>
+        </div>
+      </div>
+
+      <div className="mobile-home-content">
+        <h2>Quick Actions</h2>
+        <div className="mobile-home-actions">
+          <button type="button" onClick={() => onNavigate('pos')}><ActionIcon type="order" /><strong>New Order</strong></button>
+          <button type="button" onClick={() => onNavigate('products')}><ActionIcon type="products" /><strong>Products</strong></button>
+          <button type="button" onClick={() => onNavigate(isAdmin ? 'inventory' : 'products')}><ActionIcon type="inventory" /><strong>Inventory</strong></button>
+          <button type="button" onClick={() => onNavigate(isAdmin ? 'reports' : 'transactions')}><ActionIcon type="report" /><strong>Reports</strong></button>
+        </div>
+
+        <div className="mobile-home-message">
+          <div>
+            <strong>You can do this!</strong>
+            <span>Keep going and grow your business! 💚</span>
+          </div>
+          <img className="mobile-home-mascot" src="/JAT MARKET AVATAR.jpg" alt="JAT Marketing store avatar" />
+        </div>
+      </div>
+
+      {isTodayTransactionsOpen && (
+        <div className="mobile-home-transactions-overlay" role="presentation" onClick={() => setIsTodayTransactionsOpen(false)}>
+          <div className="mobile-home-transactions-modal" role="dialog" aria-modal="true" aria-labelledby="today-transactions-title" onClick={(event) => event.stopPropagation()}>
+            <div className="mobile-home-transactions-header">
+              <div>
+                <span>TRANSACTION HISTORY</span>
+                <h2 id="today-transactions-title">Today’s transactions</h2>
+              </div>
+              <button type="button" aria-label="Close today’s transactions" onClick={() => setIsTodayTransactionsOpen(false)}>×</button>
+            </div>
+            <div className="mobile-home-transactions-summary">
+              <strong>{todayTransactions.length}</strong>
+              <span>{todayTransactions.length === 1 ? 'transaction today' : 'transactions today'}</span>
+            </div>
+            <div className="mobile-home-transactions-list">
+              {isTodayTransactionsLoading ? (
+                <p className="mobile-home-transactions-empty">Loading today’s transactions…</p>
+              ) : todayTransactions.length === 0 ? (
+                <p className="mobile-home-transactions-empty">No transactions recorded today.</p>
+              ) : todayTransactions.map((sale) => (
+                <div className="mobile-home-transaction-row" key={sale.id}>
+                  <div>
+                    <strong>{sale.transactionNumber || 'Transaction'}</strong>
+                    <small>{formatDateTime(sale.createdAt)} · {sale.paymentMethod || 'Payment'}</small>
+                  </div>
+                  <b>{formatCurrency(sale.totalAmount)}</b>
+                </div>
+              ))}
+            </div>
+            <button className="mobile-home-transactions-close" type="button" onClick={() => setIsTodayTransactionsOpen(false)}>Close</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

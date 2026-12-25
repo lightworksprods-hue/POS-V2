@@ -48,7 +48,7 @@ export default function LoginPage() {
       >
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <img
-            src="/jat-pos-logo.svg"
+            src="/JAT POS LOGO.jpg"
             alt="JAT POS logo"
             style={{
               width: '220px',

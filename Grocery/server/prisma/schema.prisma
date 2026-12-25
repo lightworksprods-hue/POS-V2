@@ -183,13 +183,17 @@ model LoyaltyTransaction {
 
 model LoyaltyReward {
   id          String   @id @default(uuid())
-  productId   String   @unique
+  productId   String?  @unique
+  name        String?
+  description String?
+  imageUrl    String?
+  stockQuantity Int     @default(0)
   pointsCost  Int
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   redemptions LoyaltyRedemption[]
 
   @@map("loyalty_rewards")

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 
 function normalizePhone(value) {
@@ -13,9 +13,20 @@ export default function PointsTrackerPage() {
   const [hasChecked, setHasChecked] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [attemptCount, setAttemptCount] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (cooldownSeconds > 0) return;
     const normalizedPhone = normalizePhone(phone);
     setResult(null);
     setHasChecked(false);
@@ -26,6 +37,8 @@ export default function PointsTrackerPage() {
       return;
     }
 
+    const currentAttempt = attemptCount + 1;
+    setAttemptCount(currentAttempt);
     setIsLoading(true);
     try {
       const response = await api.lookupCustomerPoints(normalizedPhone);
@@ -34,9 +47,18 @@ export default function PointsTrackerPage() {
       setShowRewards(false);
       setHasChecked(true);
     } catch (error) {
-      setErrorMessage(error.message || 'Unable to check points right now.');
+      if (error.code === 'POINTS_RATE_LIMITED') {
+        setCooldownSeconds(Number(error.data?.retryAfter || 10));
+        setAttemptCount(0);
+      } else {
+        setErrorMessage(error.message || 'Unable to check points right now.');
+      }
     } finally {
       setIsLoading(false);
+      if (currentAttempt >= 2) {
+        setCooldownSeconds(10);
+        setAttemptCount(0);
+      }
     }
   };
 
@@ -56,12 +78,13 @@ export default function PointsTrackerPage() {
             type="tel"
             inputMode="tel"
             autoComplete="tel"
+            maxLength={11}
             placeholder="e.g. 09171234567"
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
+            onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 11))}
           />
-          <button className="btn btn-primary points-tracker-button" type="submit" disabled={isLoading}>
-            {isLoading ? 'Checking...' : 'Check points'}
+          <button className="btn btn-primary points-tracker-button" type="submit" disabled={isLoading || cooldownSeconds > 0}>
+            {isLoading ? 'Checking...' : cooldownSeconds > 0 ? `Try again in ${cooldownSeconds}s` : 'Check points'}
           </button>
         </form>
 
@@ -89,8 +112,9 @@ export default function PointsTrackerPage() {
                 {rewards.map((reward) => (
                   <div className="points-tracker-reward" key={reward.id}>
                     <div>
-                      <div className="points-tracker-reward-name">{reward.product.name}</div>
-                      <div className="points-tracker-reward-meta">{Number(reward.product.stockQuantity || 0) > 0 ? 'Available in store' : 'Currently out of stock'}</div>
+                      {reward.imageUrl && <img className="points-tracker-reward-image" src={reward.imageUrl} alt="" />}
+                      <div className="points-tracker-reward-name">{reward.name || reward.product?.name || 'Reward'}</div>
+                      <div className="points-tracker-reward-meta">{Number(reward.stockQuantity ?? reward.product?.stockQuantity ?? 0) > 0 ? 'Available' : 'Currently unavailable'}</div>
                     </div>
                     <span className="customer-points-badge">{reward.pointsCost} pts</span>
                   </div>
@@ -101,7 +125,7 @@ export default function PointsTrackerPage() {
         )}
 
         {hasChecked && result === null && !errorMessage && !isLoading && (
-          <p className="points-tracker-message">No loyalty account was found for that phone number.</p>
+          <p className="points-tracker-message">This number does not have a loyalty card yet.</p>
         )}
 
         <p className="points-tracker-help">Points are added after each completed purchase.</p>

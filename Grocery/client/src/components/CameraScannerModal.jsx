@@ -3,15 +3,71 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
 const CAMERA_ERROR_MESSAGE = 'Unable to start the camera. Allow camera permission and open the POS over HTTPS (or localhost).';
 
-export default function CameraScannerModal({ isOpen, onClose, onScanSuccess }) {
+function playBarcodeBeep() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      const audioContext = new AudioContextClass();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'square';
+      oscillator.frequency.setValueAtTime(1850, audioContext.currentTime);
+      gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.11);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.11);
+      oscillator.addEventListener('ended', () => audioContext.close().catch(() => {}), { once: true });
+    }
+    if (navigator.vibrate) navigator.vibrate(45);
+  } catch (error) {
+    // Audio and vibration are optional device features.
+    console.warn('Barcode beep unavailable:', error);
+  }
+}
+
+class CameraScannerBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Camera scanner render error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="camera-scanner-screen camera-scanner-fallback" role="alert">
+          <p>Unable to open the camera. Check camera permission and try again.</p>
+          <button type="button" className="camera-screen-close" onClick={this.props.onClose}>×</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems = [] }) {
   const scannerRef = useRef(null);
   const photoInputRef = useRef(null);
   const isScanningRef = useRef(false);
   const hasScannedRef = useRef(false);
+  const lastDecodedRef = useRef({ code: '', at: 0 });
+  const scanResetTimerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const onScanSuccessRef = useRef(onScanSuccess);
   const [cameraError, setCameraError] = useState('');
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
+  const [showScannedCart, setShowScannedCart] = useState(false);
+  const [scanNotice, setScanNotice] = useState('');
+  const scanNoticeTimerRef = useRef(null);
 
   onCloseRef.current = onClose;
   onScanSuccessRef.current = onScanSuccess;
@@ -21,7 +77,9 @@ export default function CameraScannerModal({ isOpen, onClose, onScanSuccess }) {
 
     let isActive = true;
     hasScannedRef.current = false;
+    lastDecodedRef.current = { code: '', at: 0 };
     setCameraError('');
+    setShowScannedCart(false);
 
     const startCamera = async () => {
       try {
@@ -46,21 +104,28 @@ export default function CameraScannerModal({ isOpen, onClose, onScanSuccess }) {
             aspectRatio: 1.777778,
           },
           async (decodedText) => {
-            if (!isActive || hasScannedRef.current || !decodedText) return;
+            const code = String(decodedText || '').trim();
+            const now = Date.now();
+            if (!isActive || hasScannedRef.current || !code) return;
+            if (lastDecodedRef.current.code === code && now - lastDecodedRef.current.at < 1400) return;
             hasScannedRef.current = true;
+            lastDecodedRef.current = { code, at: now };
 
             try {
-              if (isScanningRef.current) {
-                await scanner.stop();
-                isScanningRef.current = false;
-              }
-              await scanner.clear();
+              playBarcodeBeep();
+              setScanNotice(`Product scanned: ${code}`);
+              window.clearTimeout(scanNoticeTimerRef.current);
+              scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
+              onScanSuccessRef.current(code);
             } catch (error) {
-              console.warn('Camera scanner cleanup failed:', error);
+              console.warn('Barcode scan handling failed:', error);
             } finally {
-              scannerRef.current = null;
-              onScanSuccessRef.current(decodedText);
-              onCloseRef.current();
+              // Keep the camera running for the next product. The short lock
+              // prevents one barcode from being added repeatedly while it is
+              // still inside the guide frame.
+              scanResetTimerRef.current = window.setTimeout(() => {
+                hasScannedRef.current = false;
+              }, 350);
             }
           },
           () => {
@@ -79,6 +144,8 @@ export default function CameraScannerModal({ isOpen, onClose, onScanSuccess }) {
 
     return () => {
       isActive = false;
+      window.clearTimeout(scanResetTimerRef.current);
+      window.clearTimeout(scanNoticeTimerRef.current);
       const scanner = scannerRef.current;
       scannerRef.current = null;
       isScanningRef.current = false;
@@ -122,6 +189,10 @@ export default function CameraScannerModal({ isOpen, onClose, onScanSuccess }) {
       if (!decodedText) throw new Error('Empty barcode result');
       setCameraError(`Barcode found: ${decodedText}`);
       await photoScanner.clear().catch(() => {});
+      playBarcodeBeep();
+      setScanNotice(`Product scanned: ${decodedText}`);
+      window.clearTimeout(scanNoticeTimerRef.current);
+      scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
       onScanSuccessRef.current(decodedText);
       onCloseRef.current();
     } catch (error) {
@@ -136,43 +207,75 @@ export default function CameraScannerModal({ isOpen, onClose, onScanSuccess }) {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="camera-scanner-title">
-      <div className="modal-dialog camera-scanner-modal">
-        <div className="modal-header">
-          <h2 id="camera-scanner-title" className="modal-title">Scan Barcode with Camera</h2>
-          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close camera">
-            &times;
+    <div className="camera-scanner-screen" role="dialog" aria-modal="true" aria-label="Barcode camera scanner">
+      <div className="camera-scanner-container">
+        <div id="camera-reader"></div>
+        <div id="camera-photo-reader" className="camera-photo-reader" aria-hidden="true"></div>
+        <button
+          type="button"
+          className="camera-scanner-cart-button"
+          onClick={() => setShowScannedCart((open) => !open)}
+          aria-label={`Show scanned products (${cartItems.length})`}
+          aria-expanded={showScannedCart}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
+          {cartItems.length > 0 && <b>{cartItems.length}</b>}
+        </button>
+        {scanNotice && <div className="camera-scan-notice" role="status">✓ {scanNotice}</div>}
+        {showScannedCart && (
+          <aside className="camera-scanned-cart" aria-label="Scanned products">
+            <div className="camera-scanned-cart-header">
+              <strong>Scanned products</strong>
+              <span>{cartItems.length} item{cartItems.length === 1 ? '' : 's'}</span>
+            </div>
+            {cartItems.length === 0 ? (
+              <p>No products scanned yet.</p>
+            ) : (
+              cartItems.map((item) => (
+                <div className="camera-scanned-cart-row" key={item.id}>
+                  <span>{item.name}</span>
+                  <b>×{item.quantity}</b>
+                </div>
+              ))
+            )}
+          </aside>
+        )}
+        <div className="camera-scan-guide" aria-hidden="true">
+          <div className="camera-scan-guide-frame"></div>
+          <span>Align the barcode inside the frame</span>
+        </div>
+        {cameraError && <p className="camera-scanner-error" role="alert">{cameraError}</p>}
+        <input
+          ref={photoInputRef}
+          className="camera-photo-input"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handlePhotoCapture}
+          aria-label="Take a barcode photo"
+        />
+        {cameraError && (
+          <button
+            type="button"
+            className="camera-photo-button"
+            onClick={() => photoInputRef.current?.click()}
+            disabled={isReadingPhoto}
+          >
+            {isReadingPhoto ? 'Reading photo...' : 'Take barcode photo instead'}
           </button>
-        </div>
-        <div className="modal-body">
-          <div className="camera-scanner-container">
-            <div id="camera-reader"></div>
-            <div id="camera-photo-reader" className="camera-photo-reader" aria-hidden="true"></div>
-            {cameraError && <p className="camera-scanner-error" role="alert">{cameraError}</p>}
-            <input
-              ref={photoInputRef}
-              className="camera-photo-input"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePhotoCapture}
-              aria-label="Take a barcode photo"
-            />
-            <button
-              type="button"
-              className="camera-photo-button"
-              onClick={() => photoInputRef.current?.click()}
-              disabled={isReadingPhoto}
-            >
-              {isReadingPhoto ? 'Reading photo...' : 'Take barcode photo instead'}
-            </button>
-            <div className="camera-guide-box">Point the rear camera at the product barcode.</div>
-          </div>
-        </div>
-        <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Close Camera</button>
-        </div>
+        )}
+        <div className="camera-guide-box">Point the rear camera at the product barcode.</div>
       </div>
+      <button type="button" className="camera-screen-close" onClick={onClose} aria-label="Close camera">×</button>
     </div>
+  );
+}
+
+export default function CameraScannerModal(props) {
+  if (!props.isOpen) return null;
+  return (
+    <CameraScannerBoundary onClose={props.onClose}>
+      <CameraScannerModalContent {...props} />
+    </CameraScannerBoundary>
   );
 }

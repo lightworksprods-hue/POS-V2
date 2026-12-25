@@ -45,11 +45,20 @@ function rewardSelect() {
   return {
     id: true,
     productId: true,
+    name: true,
+    description: true,
+    imageUrl: true,
+    stockQuantity: true,
     pointsCost: true,
     isActive: true,
     product: { select: { id: true, name: true, sku: true, sellingPrice: true, stockQuantity: true, isActive: true } },
   };
 }
+
+const availableRewardWhere = {
+  isActive: true,
+  OR: [{ product: null }, { product: { isActive: true } }],
+};
 
 exports.lookup = async (req, res, next) => {
   try {
@@ -57,7 +66,7 @@ exports.lookup = async (req, res, next) => {
     if (!phone) return res.status(400).json({ success: false, message: 'Phone number is required.' });
     const customer = await prisma.customer.findUnique({ where: { phone } });
     const rewards = await prisma.loyaltyReward.findMany({
-      where: { isActive: true, product: { isActive: true } },
+      where: availableRewardWhere,
       select: rewardSelect(),
       orderBy: { pointsCost: 'asc' },
     });
@@ -74,7 +83,7 @@ exports.lookupBarcode = async (req, res, next) => {
     const customer = await prisma.customer.findUnique({ where: { barcode } });
     if (!customer) return res.status(404).json({ success: false, message: 'Customer barcode was not found.' });
     const rewards = await prisma.loyaltyReward.findMany({
-      where: { isActive: true, product: { isActive: true } },
+      where: availableRewardWhere,
       select: rewardSelect(),
       orderBy: { pointsCost: 'asc' },
     });
@@ -97,7 +106,7 @@ exports.pointsLookup = async (req, res, next) => {
     });
 
     const rewards = await prisma.loyaltyReward.findMany({
-      where: { isActive: true, product: { isActive: true } },
+      where: availableRewardWhere,
       select: rewardSelect(),
       orderBy: { pointsCost: 'asc' },
     });
@@ -134,13 +143,17 @@ exports.createReward = async (req, res, next) => {
       }
     }
 
-    const productId = String(req.body.productId || '').trim();
+    const productId = String(req.body.productId || '').trim() || null;
+    const name = String(req.body.name || '').trim().slice(0, 120);
+    const description = String(req.body.description || '').trim().slice(0, 500) || null;
+    const imageUrl = String(req.body.imageUrl || '').trim() || null;
+    const stockQuantity = Math.max(0, Math.floor(Number(req.body.stockQuantity || 0)));
     const pointsCost = Math.floor(Number(req.body.pointsCost));
-    if (!productId || !Number.isFinite(pointsCost) || pointsCost < 1) {
-      return res.status(400).json({ success: false, message: 'A product and a points cost of at least 1 are required.' });
+    if (!name || !Number.isFinite(pointsCost) || pointsCost < 1) {
+      return res.status(400).json({ success: false, message: 'A reward name and a points cost of at least 1 are required.' });
     }
     const reward = await prisma.loyaltyReward.create({
-      data: { productId, pointsCost, isActive: req.body.isActive !== false },
+      data: { productId, name, description, imageUrl, stockQuantity, pointsCost, isActive: req.body.isActive !== false },
       select: rewardSelect(),
     });
     res.status(201).json({ success: true, data: reward });
@@ -154,6 +167,14 @@ exports.updateReward = async (req, res, next) => {
   try {
     const id = String(req.params.id || '').trim();
     const data = {};
+    if (req.body.name !== undefined) data.name = String(req.body.name || '').trim().slice(0, 120);
+    if (req.body.description !== undefined) data.description = String(req.body.description || '').trim().slice(0, 500) || null;
+    if (req.body.imageUrl !== undefined) data.imageUrl = String(req.body.imageUrl || '').trim() || null;
+    if (req.body.stockQuantity !== undefined) {
+      const stockQuantity = Math.floor(Number(req.body.stockQuantity));
+      if (!Number.isFinite(stockQuantity) || stockQuantity < 0) return res.status(400).json({ success: false, message: 'Stock must be zero or greater.' });
+      data.stockQuantity = stockQuantity;
+    }
     if (req.body.pointsCost !== undefined) {
       const pointsCost = Math.floor(Number(req.body.pointsCost));
       if (!Number.isFinite(pointsCost) || pointsCost < 1) return res.status(400).json({ success: false, message: 'Points cost must be at least 1.' });

@@ -65,7 +65,8 @@ export default function TopBar({ storeInfo, activeTab, setActiveTab, theme, onTo
     <header ref={headerRef} className={!isAdmin ? 'cashier-shell-hidden' : ''}>
       <div className="top-bar">
         <div className="top-bar-left">
-          <span className="brand-title">{storeInfo?.storeName || 'Counter POS'}</span>
+          <img className="top-bar-logo" src="/JAT POS LOGO.jpg" alt="JAT POS" />
+          <span className="brand-title">{storeInfo?.storeName || 'JAT Marketing'}</span>
           <span className="badge-tag">Point of Sale</span>
         </div>
 

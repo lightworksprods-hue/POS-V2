@@ -34,6 +34,14 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Never expose Prisma query details to customers or cashiers.
+  if (err.name === 'PrismaClientValidationError' || err.name === 'PrismaClientKnownRequestError') {
+    return res.status(500).json({
+      success: false,
+      message: 'We could not load the loyalty information right now. Please try again.',
+    });
+  }
+
   res.status(err.status || 500).json({
     success: false,
     message: err.message || 'Internal server error occurred.',
