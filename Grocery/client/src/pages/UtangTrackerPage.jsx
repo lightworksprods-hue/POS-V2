@@ -154,7 +154,6 @@ export default function UtangTrackerPage() {
                 </>
               )}
               </div>
-              <button type="button" className="utang-delete" onClick={() => removeRecord(record.id)} aria-label={`Delete ${record.name}`}>×</button>
             </div>
           </article>
         ))}

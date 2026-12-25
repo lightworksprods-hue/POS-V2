@@ -4035,7 +4035,30 @@ header {
 }
 
 @media (max-width: 600px) {
+  .product-form-overlay {
+    z-index: 2200;
+    align-items: flex-start;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .product-form-overlay .product-form-modal {
+    width: 100%;
+    max-width: none !important;
+    height: calc(100svh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    max-height: none;
+  }
+
+  .product-form-overlay .product-form-modal > form {
+    display: flex;
+    min-height: 0;
+    height: 100%;
+    flex-direction: column;
+  }
+
   .product-form-modal .modal-body {
+    flex: 1;
+    min-height: 0;
+    max-height: none !important;
     padding: 14px;
   }
 
@@ -4056,8 +4079,11 @@ header {
   }
 
   .product-form-modal .modal-footer {
+    flex-shrink: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px 14px;
   }
 
   .product-form-modal .modal-footer .btn {
@@ -7023,18 +7049,18 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
 .utang-record-side { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 10px; }
 .utang-record-side > b { grid-column: 1 / -1; color: #c52f45; font-size: 20px; text-align: right; }
 .utang-balance-label { grid-column: 1 / -1; color: #8190a8; font-size: 10px; font-weight: 800; text-align: right; text-transform: uppercase; letter-spacing: .06em; }
-.utang-payment-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; grid-column: 1 / -1; }
+.utang-payment-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; grid-column: 1 / -1; }
 .utang-record-side button { border: 0; border-radius: 8px; cursor: pointer; font-weight: 800; }
+.utang-payment-actions > button { width: 100%; min-width: 0; }
 .utang-settle-button { padding: 9px 12px; background: #1653c5; color: #fff; }
 .utang-partial-button { padding: 9px 12px; border: 1px solid #bad0f5 !important; background: #e7efff !important; color: #1653c5 !important; }
-.utang-paid-label { color: #14834d; font-size: 12px; font-weight: 900; }
-.utang-partial-form { display: grid; grid-template-columns: auto minmax(90px, 120px) auto auto; align-items: center; gap: 6px; width: 100%; padding: 8px; border: 1px solid #d8e3f5; border-radius: 9px; background: #f7faff; }
+.utang-paid-label { grid-column: 1 / -1; color: #14834d; font-size: 12px; font-weight: 900; }
+.utang-partial-form { display: grid; grid-column: 1 / -1; grid-template-columns: auto minmax(90px, 120px) auto auto; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #d8e3f5; border-radius: 9px; background: #f7faff; }
 .utang-partial-form label { color: #5d6d87; font-size: 11px; font-weight: 800; }
 .utang-partial-form input { width: 100%; min-height: 32px; padding: 0 7px; border: 1px solid #c8d4ec; border-radius: 7px; color: #102248; }
 .utang-partial-form > div { display: contents; }
 .utang-partial-form button { padding: 8px 10px; background: #1653c5; color: #fff; }
 .utang-partial-form .utang-cancel-payment { padding: 4px; background: transparent; color: #71809a; font-size: 11px; }
-.utang-record-side .utang-delete { padding: 2px 5px; background: transparent; color: #8b99b0; font-size: 18px; }
 .utang-record.is-paid { opacity: .7; }
 .utang-record.is-paid .utang-record-side > b { color: #14834d; }
 .utang-empty { padding: 42px 20px; border: 1px dashed #c8d4ec; border-radius: 14px; background: #fbfdff; color: #6d7a91; text-align: center; }
@@ -7079,6 +7105,8 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
     padding: 10px 7px;
     font-size: 11px;
   }
+
+  .product-mobile-actions { display: none; }
 
   .app-products .bulk-import-card {
     display: grid;
@@ -9178,7 +9206,6 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   .utang-record-side b { grid-column: 2; color: #c52f45; font-size: 15px; text-align: right; }
   .utang-record-side button { padding: 7px 8px; font-size: 10px; }
   .utang-payment-actions { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
-  .utang-settle-button { grid-column: 1 / -1; }
   .utang-settle-button { background: #1653c5; }
   .utang-partial-button { border: 1px solid #bad0f5 !important; background: #e7efff !important; color: #1653c5 !important; }
   .utang-paid-label { color: #14834d; font-size: 10px; font-weight: 900; text-align: right; }
@@ -9190,7 +9217,6 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   .utang-partial-form button { padding: 6px 8px; }
   .utang-partial-form .utang-cancel-payment { padding: 2px; background: transparent; color: #71809a; font-size: 9px; }
   .utang-record { position: relative; }
-  .utang-record-side .utang-delete { position: absolute; right: 14px; bottom: 11px; padding: 0 4px; background: transparent; color: #8b99b0; font-size: 18px; }
   .utang-record.is-paid { opacity: .62; }
   .utang-record.is-paid .utang-record-side b { color: #14834d; }
   .utang-record.is-paid .utang-record-side span { color: #14834d; font-size: 10px; font-weight: 900; }
@@ -9238,6 +9264,73 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
     cursor: not-allowed;
     filter: grayscale(1);
     opacity: .55;
+  }
+}
+
+@media (max-width: 700px) {
+  .app-products .product-header-actions,
+  .app-products .bulk-import-card {
+    display: none;
+  }
+
+  .app-products .product-mobile-actions {
+    position: fixed;
+    right: 18px;
+    bottom: 94px;
+    z-index: 2050;
+    display: flex;
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .app-products .product-mobile-actions-toggle {
+    display: grid;
+    width: 54px;
+    height: 54px;
+    place-items: center;
+    border: 2px solid rgba(255, 255, 255, .85);
+    border-radius: 50%;
+    background: linear-gradient(145deg, #e83d78, #be2057);
+    box-shadow: 0 8px 18px rgba(75, 18, 55, .3);
+    color: #fff;
+    cursor: pointer;
+    font-size: 30px;
+    font-weight: 300;
+    line-height: 1;
+  }
+
+  .app-products .product-mobile-actions-list {
+    display: grid;
+    min-width: 168px;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid #c6d6ea;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 10px 26px rgba(10, 36, 78, .2);
+  }
+
+  .app-products .product-mobile-actions-list button,
+  .app-products .product-mobile-action-label {
+    display: flex;
+    min-height: 36px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 8px 11px;
+    border: 0;
+    border-radius: 7px;
+    background: #f2f7ff;
+    color: #123d77;
+    cursor: pointer;
+    font: 700 11px 'Segoe UI', Arial, sans-serif;
+    text-decoration: none;
+  }
+
+  .app-products .product-mobile-actions-list button:hover,
+  .app-products .product-mobile-action-label:hover {
+    background: #e3efff;
   }
 }
 

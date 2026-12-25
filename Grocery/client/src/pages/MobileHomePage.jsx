@@ -39,9 +39,30 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
 
   useEffect(() => {
     let cancelled = false;
-    const loadStats = () => api.getDashboardStats()
-      .then((response) => {
-        if (!cancelled) setStats(response.data || {});
+    const loadStats = () => Promise.all([
+      api.getDashboardStats(),
+      // Use the same daily summary as the Transactions page for the amount
+      // shown in the home card. This keeps both screens synchronized.
+      api.getSales({ startDate: getTodayInput(), endDate: getTodayInput(), page: 1, limit: 1 }),
+    ])
+      .then(([dashboardResponse, transactionsResponse]) => {
+        if (cancelled) return;
+        const dashboardData = dashboardResponse.data || {};
+        const transactionSummary = transactionsResponse.data?.summary;
+        const transactionTotal = Number(transactionSummary?.totalAmount);
+        const transactionCount = Number(transactionsResponse.data?.total);
+        const hasTransactionSummary = Number.isFinite(transactionTotal);
+        setStats({
+          ...dashboardData,
+          today: {
+            ...(dashboardData.today || {}),
+            ...(hasTransactionSummary ? {
+              salesTotal: transactionTotal,
+              grossSalesTotal: transactionTotal,
+              transactionCount: Number.isFinite(transactionCount) ? transactionCount : dashboardData.today?.transactionCount,
+            } : {}),
+          },
+        });
       })
       .catch(() => {
         if (!cancelled) setStats({});

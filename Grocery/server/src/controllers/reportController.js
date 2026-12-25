@@ -50,15 +50,22 @@ exports.getDashboardStats = async (req, res, next) => {
       ({ start: todayStart, end: todayEnd } = getTodayRange(timeZone));
     }
 
-    const saleWhere = {
+    // Use the same base scope as the Transactions page for the displayed
+    // sales total: every non-deleted sale created today. Status-specific
+    // metrics are calculated separately below.
+    const todaySalesWhere = {
       deletedAt: null,
       createdAt: { gte: todayStart, lte: todayEnd },
+    };
+    const saleWhere = {
+      ...todaySalesWhere,
       status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] },
     };
     // Keep dashboard totals in the database instead of loading every sale and
     // line item into the Node.js process.
-    const [salesSummary, itemSummary, profitSummary, refundSummary] = await Promise.all([
-      prisma.sale.aggregate({ where: saleWhere, _sum: { totalAmount: true }, _count: { _all: true } }),
+    const [salesSummary, completedSalesSummary, itemSummary, profitSummary, refundSummary] = await Promise.all([
+      prisma.sale.aggregate({ where: todaySalesWhere, _sum: { totalAmount: true } }),
+      prisma.sale.aggregate({ where: saleWhere, _count: { _all: true } }),
       prisma.saleItem.aggregate({ where: { sale: saleWhere }, _sum: { quantity: true } }),
       prisma.$queryRaw`
         SELECT COALESCE(SUM(si."lineTotal" - (si."costPrice" * si."quantity")), 0) AS "profit"
@@ -86,7 +93,7 @@ exports.getDashboardStats = async (req, res, next) => {
     const todayNetSalesTotal = Math.max(0, grossTodaySalesTotal - todayRefundedTotal);
     todayEstimatedProfit = Math.max(0, todayEstimatedProfit - todayRefundedTotal);
 
-    const transactionCount = salesSummary._count._all;
+    const transactionCount = completedSalesSummary._count._all;
     const averageTransactionValue = transactionCount > 0 ? todaySalesTotal / transactionCount : 0;
 
     // Low stock items count

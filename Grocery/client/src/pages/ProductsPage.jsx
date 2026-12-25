@@ -71,6 +71,7 @@ export default function ProductsPage() {
   const [editingCategory, setEditingCategory] = useState(null);
   const [isImportingProducts, setIsImportingProducts] = useState(false);
   const [isExportingProducts, setIsExportingProducts] = useState(false);
+  const [isProductActionsOpen, setIsProductActionsOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
 
@@ -550,6 +551,32 @@ export default function ProductsPage() {
         </div>
       </div>}
 
+      <div className={`product-mobile-actions ${isProductActionsOpen ? 'is-open' : ''}`}>
+        {isProductActionsOpen && (
+          <div className="product-mobile-actions-list" role="menu" aria-label="Product actions">
+            {isAdmin && <button type="button" role="menuitem" onClick={() => { handleOpenAdd(); setIsProductActionsOpen(false); }}>+ Add Product</button>}
+            {isAdmin && <label className="product-mobile-action-label" htmlFor="products-csv-import" role="menuitem" onClick={() => setIsProductActionsOpen(false)}>
+              {isImportingProducts ? 'Importing...' : 'Import CSV'}
+            </label>}
+            <button type="button" role="menuitem" onClick={() => { exportProductsCsv(); setIsProductActionsOpen(false); }} disabled={isExportingProducts}>
+              {isExportingProducts ? 'Exporting...' : 'Export CSV'}
+            </button>
+            {isAdmin && <button type="button" role="menuitem" onClick={() => { downloadImportTemplate(); setIsProductActionsOpen(false); }} disabled={isImportingProducts}>
+              Download Template
+            </button>}
+          </div>
+        )}
+        <button
+          type="button"
+          className="product-mobile-actions-toggle"
+          aria-label={isProductActionsOpen ? 'Close product actions' : 'Open product actions'}
+          aria-expanded={isProductActionsOpen}
+          onClick={() => setIsProductActionsOpen((open) => !open)}
+        >
+          {isProductActionsOpen ? '×' : '+'}
+        </button>
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="pos-panel product-filters">
         <input
@@ -821,7 +848,7 @@ export default function ProductsPage() {
 
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
-        <div className="modal-overlay">
+        <div className="modal-overlay product-form-overlay">
           <div className="modal-dialog product-form-modal" style={{ maxWidth: '580px' }}>
             <div className="modal-header">
               <h2 className="modal-title">{editingProduct ? 'Edit Product' : 'Add New Product'}</h2>
