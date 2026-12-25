@@ -9020,22 +9020,24 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   .utang-list-header input { width: 145px; min-width: 0; }
 
   .utang-list { display: grid; gap: 9px; }
-  .utang-record { justify-content: space-between; gap: 9px; padding: 13px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(4, 25, 80, .08); }
+  .utang-record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(4, 25, 80, .08); }
   .utang-record-main { min-width: 0; }
   .utang-record-main strong { display: block; overflow: hidden; color: #102248; text-overflow: ellipsis; white-space: nowrap; }
   .utang-record-main small { display: block; margin-top: 4px; color: #72809a; font-size: 11px; }
   .utang-record-main p { margin-top: 5px; color: #51617b; font-size: 11px; }
-  .utang-record-side { width: 128px; flex-shrink: 0; flex-direction: column; align-items: stretch; gap: 5px; }
-  .utang-balance-label { color: #8190a8; font-size: 9px; font-weight: 800; text-align: right; text-transform: uppercase; letter-spacing: .06em; }
-  .utang-record-side b { color: #c52f45; font-size: 15px; text-align: right; }
+  .utang-record-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; gap: 6px 10px; }
+  .utang-balance-label { grid-column: 2; color: #8190a8; font-size: 9px; font-weight: 800; text-align: right; text-transform: uppercase; letter-spacing: .06em; }
+  .utang-record-side b { grid-column: 2; color: #c52f45; font-size: 15px; text-align: right; }
   .utang-record-side button { padding: 7px 8px; font-size: 10px; }
-  .utang-payment-actions { display: grid; gap: 5px; width: 100%; }
+  .utang-payment-actions { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .utang-settle-button { grid-column: 1 / -1; }
   .utang-settle-button { background: #1653c5; }
   .utang-partial-button { border: 1px solid #bad0f5 !important; background: #e7efff !important; color: #1653c5 !important; }
   .utang-paid-label { color: #14834d; font-size: 10px; font-weight: 900; text-align: right; }
-  .utang-partial-form { display: grid; gap: 5px; padding: 7px; border: 1px solid #d8e3f5; border-radius: 9px; background: #f7faff; }
+  .utang-partial-form { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 6px; padding: 8px; border: 1px solid #d8e3f5; border-radius: 9px; background: #f7faff; }
   .utang-partial-form label { color: #5d6d87; font-size: 9px; font-weight: 800; }
-  .utang-partial-form > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .utang-partial-form label { grid-column: 1 / -1; }
+  .utang-partial-form > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-column: 1 / -1; gap: 5px; }
   .utang-partial-form input { width: 100%; min-height: 30px; box-sizing: border-box; padding: 0 6px; border: 1px solid #c8d4ec; border-radius: 7px; color: #102248; font-size: 11px; }
   .utang-partial-form button { padding: 6px 8px; }
   .utang-partial-form .utang-cancel-payment { padding: 2px; background: transparent; color: #71809a; font-size: 9px; }

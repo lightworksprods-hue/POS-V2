@@ -12,9 +12,30 @@ const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '12h';
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 function relyingParty(req) {
+  // WebAuthn is tied to the page's origin, not the API server's hostname.
+  // When the frontend and backend are deployed on different domains, using
+  // req.hostname (or a stale WEBAUTHN_RP_ID) makes the browser reject the
+  // ceremony before it can access the device fingerprint sensor.
+  const requestOrigin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
+  let requestHostname;
+  try {
+    requestHostname = new URL(requestOrigin).hostname;
+  } catch {
+    requestHostname = req.hostname;
+  }
+
+  const configuredOrigin = process.env.WEBAUTHN_ORIGIN?.trim();
+  const origin = configuredOrigin && configuredOrigin === requestOrigin
+    ? configuredOrigin
+    : requestOrigin;
+  const configuredRpId = process.env.WEBAUTHN_RP_ID?.trim();
+  const configuredRpIdMatchesOrigin = configuredRpId && (
+    requestHostname === configuredRpId || requestHostname.endsWith(`.${configuredRpId}`)
+  );
+
   return {
-    id: process.env.WEBAUTHN_RP_ID || req.hostname,
-    origin: process.env.WEBAUTHN_ORIGIN || req.headers.origin || `${req.protocol}://${req.get('host')}`,
+    id: configuredRpIdMatchesOrigin ? configuredRpId : requestHostname,
+    origin,
   };
 }
 
