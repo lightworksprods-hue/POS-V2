@@ -50,6 +50,25 @@ exports.getDashboardStats = async (req, res, next) => {
     const lowStockAlerts = allProducts.filter((p) => p.stockQuantity <= p.minStockLevel);
     const customerCount = await prisma.customer.count();
 
+    const trendStart = new Date(todayStart);
+    trendStart.setDate(trendStart.getDate() - 6);
+    const trendSales = await prisma.sale.findMany({
+      where: {
+        deletedAt: null,
+        createdAt: { gte: trendStart, lte: todayEnd },
+        status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] },
+      },
+      select: { totalAmount: true, createdAt: true },
+    });
+    const salesTrend = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(trendStart);
+      day.setDate(trendStart.getDate() + index);
+      const key = day.toISOString().slice(0, 10);
+      return trendSales
+        .filter((sale) => new Date(sale.createdAt).toISOString().slice(0, 10) === key)
+        .reduce((total, sale) => total + Number(sale.totalAmount || 0), 0);
+    });
+
     // Recent 10 transactions
     const recentTransactions = await prisma.sale.findMany({
       where: { deletedAt: null },
@@ -81,6 +100,7 @@ exports.getDashboardStats = async (req, res, next) => {
         lowStockCount: lowStockAlerts.length,
         lowStockItems: lowStockAlerts.slice(0, 10),
         customerCount,
+        salesTrend,
         recentTransactions,
       },
     });

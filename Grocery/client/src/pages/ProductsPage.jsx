@@ -4,6 +4,7 @@ import AlertToast from '../components/AlertToast';
 import { formatCurrency } from '../utils/formatters';
 import { downloadCsv } from '../utils/reportExport';
 import { useAuth } from '../context/AuthContext';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 const PRODUCTS_PER_PAGE = 10;
 
@@ -448,6 +449,14 @@ export default function ProductsPage() {
     }
   };
 
+  const handleScanBarcode = () => {
+    window.dispatchEvent(new CustomEvent('open-product-barcode-scanner', {
+      detail: {
+        onScanSuccess: (code) => setFormData((current) => ({ ...current, barcode: code })),
+      },
+    }));
+  };
+
   const handleGenerateSku = async () => {
     const words = formData.name.trim().split(/\s+/).filter(Boolean);
     if (words.length === 0) {
@@ -592,12 +601,12 @@ export default function ProductsPage() {
                   <strong>{p.name}</strong>
                   <small>{p.category?.name || 'Unassigned'} · {p.sku || 'No SKU'}</small>
                 </div>
-                <b>{formatCurrency(p.sellingPrice)}</b>
+                <AnimatedNumber as="b" value={p.sellingPrice} pageKey="products" format={formatCurrency} />
               </div>
               <div className="mobile-product-card-details">
                 <span><small>Barcode</small><b>{p.barcode || '—'}</b></span>
-                <span><small>Cost</small><b>{formatCurrency(p.costPrice)}</b></span>
-                <span><small>Stock</small><b>{p.stockQuantity} {p.unit}</b></span>
+                <span><small>Cost</small><AnimatedNumber as="b" value={p.costPrice} pageKey="products" format={formatCurrency} /></span>
+                <span><small>Stock</small><AnimatedNumber as="b" value={p.stockQuantity} pageKey="products" integer format={(value) => `${value} ${p.unit}`} /></span>
               </div>
               <div className="mobile-product-card-footer">
                 <span className={`mobile-product-status ${p.isActive ? 'is-active' : ''}`}>{p.isActive ? 'Active' : 'Inactive'}</span>
@@ -813,7 +822,7 @@ export default function ProductsPage() {
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
         <div className="modal-overlay">
-          <div className="modal-dialog" style={{ maxWidth: '580px' }}>
+          <div className="modal-dialog product-form-modal" style={{ maxWidth: '580px' }}>
             <div className="modal-header">
               <h2 className="modal-title">{editingProduct ? 'Edit Product' : 'Add New Product'}</h2>
               <button className="modal-close-btn" onClick={() => setIsModalOpen(false)}>
@@ -833,10 +842,10 @@ export default function ProductsPage() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="product-field-grid">
                   <div className="form-group">
                     <label className="field-label">SKU (Stock Keeping Unit) *</label>
-                    <div style={{ display: 'flex', gap: '7px' }}>
+                    <div className="product-control-row">
                       <input
                         type="text"
                         required
@@ -852,7 +861,7 @@ export default function ProductsPage() {
                   </div>
                   <div className="form-group">
                     <label className="field-label">Barcode (EAN/UPC) *</label>
-                    <div style={{ display: 'flex', gap: '7px' }}>
+                    <div className="product-control-row product-barcode-actions">
                       <input
                         type="text"
                         required
@@ -861,14 +870,17 @@ export default function ProductsPage() {
                         onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
                       />
                       <button type="button" className="btn btn-secondary" onClick={handleGenerateBarcode} disabled={isGeneratingBarcode}>
-                        {isGeneratingBarcode ? 'Generating...' : 'Generate'}
+                        {isGeneratingBarcode ? 'Generating...' : 'Generate barcode'}
+                      </button>
+                      <button type="button" className="btn btn-primary product-scan-button" onClick={handleScanBarcode}>
+                        Scan barcode
                       </button>
                     </div>
                     <small style={{ color: 'var(--secondary-text)' }}>Generate an internal EAN-13 or enter a supplier barcode.</small>
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="product-field-grid">
                   <div className="form-group">
                     <label className="field-label">Category</label>
                     <select
@@ -896,7 +908,7 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="product-field-grid">
                   <div className="form-group">
                     <label className="field-label">Cost Price (₱) *</label>
                     <input
@@ -923,7 +935,7 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="product-field-grid">
                   {!editingProduct && (
                     <div className="form-group">
                       <label className="field-label">Initial Stock Quantity</label>

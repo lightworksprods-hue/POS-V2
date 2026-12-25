@@ -42,13 +42,21 @@ export default function App() {
   const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
   const [isMobileScannerOpen, setIsMobileScannerOpen] = useState(false);
   const [mobileScannedCart, setMobileScannedCart] = useState([]);
+  const mobileScannerSuccessRef = React.useRef(null);
+  const activeTabRef = React.useRef(activeTab);
+  const isMobileScannerOpenRef = React.useRef(isMobileScannerOpen);
   const [isMobileNavHidden, setIsMobileNavHidden] = useState(false);
   const mobileNavIdleTimerRef = React.useRef(null);
   const mobileNavLastScrollRef = React.useRef(0);
+  const mobileNavLastActivityRef = React.useRef(Date.now());
 
-  const openMobileScanner = () => {
+  activeTabRef.current = activeTab;
+  isMobileScannerOpenRef.current = isMobileScannerOpen;
+
+  const openMobileScanner = (onScanSuccess = null, openPOS = true) => {
     setIsMobileNavHidden(false);
-    setActiveTab('pos');
+    mobileScannerSuccessRef.current = onScanSuccess;
+    if (openPOS) setActiveTab('pos');
     setIsMobileScannerOpen(true);
   };
 
@@ -59,12 +67,38 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const resetIdleTimer = (showNavigation = true) => {
-      if (showNavigation) setIsMobileNavHidden(false);
-      window.clearTimeout(mobileNavIdleTimerRef.current);
-      mobileNavIdleTimerRef.current = window.setTimeout(() => {
-        setIsMobileNavHidden(true);
-      }, 120000);
+    if (!window.matchMedia?.('(max-width: 1024px)').matches) return undefined;
+
+    const appHistoryState = { jatPosApp: true };
+    window.history.pushState(appHistoryState, '', window.location.href);
+
+    const handleMobileBack = () => {
+      if (isMobileScannerOpenRef.current) {
+        mobileScannerSuccessRef.current = null;
+        setIsMobileScannerOpen(false);
+      } else if (activeTabRef.current !== 'home') {
+        setActiveTab('home');
+      }
+      window.history.pushState(appHistoryState, '', window.location.href);
+    };
+
+    window.addEventListener('popstate', handleMobileBack);
+    return () => window.removeEventListener('popstate', handleMobileBack);
+  }, []);
+
+  useEffect(() => {
+    const handleProductBarcodeScanner = (event) => {
+      openMobileScanner(event.detail?.onScanSuccess || null, false);
+    };
+    window.addEventListener('open-product-barcode-scanner', handleProductBarcodeScanner);
+    return () => window.removeEventListener('open-product-barcode-scanner', handleProductBarcodeScanner);
+  }, []);
+
+  useEffect(() => {
+    const isMobileOrTablet = () => window.matchMedia?.('(max-width: 1024px)').matches;
+    const markActivity = () => {
+      mobileNavLastActivityRef.current = Date.now();
+      setIsMobileNavHidden(false);
     };
 
     const handleMobileScroll = () => {
@@ -73,24 +107,37 @@ export default function App() {
       if (currentScroll <= 8 || distance < -4) setIsMobileNavHidden(false);
       else if (distance > 4) setIsMobileNavHidden(true);
       mobileNavLastScrollRef.current = currentScroll;
-      resetIdleTimer(false);
+      mobileNavLastActivityRef.current = Date.now();
     };
 
-    const handleNavigationActivity = () => resetIdleTimer(true);
+    const idleCheck = () => {
+      if (isMobileOrTablet() && Date.now() - mobileNavLastActivityRef.current >= 120000) {
+        setIsMobileNavHidden(true);
+      }
+    };
 
     window.addEventListener('scroll', handleMobileScroll, { passive: true });
-    window.addEventListener('pointerdown', handleNavigationActivity, { passive: true });
-    window.addEventListener('touchstart', handleNavigationActivity, { passive: true });
-    window.addEventListener('keydown', handleNavigationActivity);
-    resetIdleTimer(false);
+    window.addEventListener('pointerdown', markActivity, { passive: true });
+    window.addEventListener('touchstart', markActivity, { passive: true });
+    window.addEventListener('keydown', markActivity);
+    mobileNavIdleTimerRef.current = window.setInterval(idleCheck, 1000);
     return () => {
       window.removeEventListener('scroll', handleMobileScroll);
-      window.removeEventListener('pointerdown', handleNavigationActivity);
-      window.removeEventListener('touchstart', handleNavigationActivity);
-      window.removeEventListener('keydown', handleNavigationActivity);
-      window.clearTimeout(mobileNavIdleTimerRef.current);
+      window.removeEventListener('pointerdown', markActivity);
+      window.removeEventListener('touchstart', markActivity);
+      window.removeEventListener('keydown', markActivity);
+      window.clearInterval(mobileNavIdleTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!window.matchMedia?.('(max-width: 1024px)').matches) return;
+    // Each page starts with the navigation available, even when the previous
+    // page was scrolled far enough to hide it.
+    mobileNavLastActivityRef.current = Date.now();
+    mobileNavLastScrollRef.current = window.scrollY || document.documentElement.scrollTop || 0;
+    setIsMobileNavHidden(false);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!user || isAdmin) return undefined;
@@ -328,9 +375,19 @@ export default function App() {
         <CameraScannerModal
           isOpen
           cartItems={mobileScannedCart}
-          onClose={() => setIsMobileScannerOpen(false)}
+          onClose={() => {
+            mobileScannerSuccessRef.current = null;
+            setIsMobileScannerOpen(false);
+          }}
           onScanSuccess={(code) => {
-            window.dispatchEvent(new CustomEvent('pos-barcode-scanned', { detail: code }));
+            const onScanSuccess = mobileScannerSuccessRef.current;
+            mobileScannerSuccessRef.current = null;
+            if (onScanSuccess) {
+              onScanSuccess(code);
+              setIsMobileScannerOpen(false);
+            } else {
+              window.dispatchEvent(new CustomEvent('pos-barcode-scanned', { detail: code }));
+            }
           }}
         />
       )}
@@ -431,7 +488,7 @@ export default function App() {
           onClick={() => setActiveTab('utang')}
           aria-label="Open Utang Tracker"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 7h7a3 3 0 1 1 0 6H9a3 3 0 1 0 0 6h8M5 7h2M17 18h2" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17H6z" /><path d="M9 7.5h6M9 11.5h6M9 15.5h4" /></svg>
           <span>Utang</span>
         </button>
         <button
@@ -440,7 +497,7 @@ export default function App() {
           onClick={() => isAdmin ? setActiveTab('settings') : setIsShortcutMenuOpen(true)}
           aria-label="Open settings"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-.1-1.3 1.7-1.3-1.8-3.1-2 .8a8 8 0 0 0-2.2-1.3L15.3 3h-3.6l-.3 2.3a8 8 0 0 0-2.2 1.3l-2-.8-1.8 3.1 1.7 1.3a8 8 0 0 0 0 2.6l-1.7 1.3 1.8 3.1 2-.8a8 8 0 0 0 2.2 1.3l.3 2.3h3.6l.3-2.3a8 8 0 0 0 2.2-1.3l2 .8 1.8-3.1-1.7-1.3L20 12Z" /></svg>
+          <svg className="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.02-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.4 7.4 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.6.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.08.65-.08.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.14.24.43.34.7.22l2.49-1c.52.4 1.09.73 1.69.98l.38 2.65c.04.28.28.49.56.49h4c.28 0 .52-.21.56-.49l.38-2.65c.6-.25 1.17-.58 1.69-.98l2.49 1c.27.11.56.02.7-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z" /></svg>
           <span>Settings</span>
         </button>
       </nav>

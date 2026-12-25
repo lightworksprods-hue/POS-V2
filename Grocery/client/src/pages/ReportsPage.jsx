@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import AlertToast from '../components/AlertToast';
 import { formatCurrency, formatQuantity } from '../utils/formatters';
 import { downloadCsv, printReport } from '../utils/reportExport';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 export default function ReportsPage({ storeInfo }) {
   const [period, setPeriod] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
@@ -195,11 +196,11 @@ export default function ReportsPage({ storeInfo }) {
       {reportData && (
         <>
           <div className="report-kpi-grid">
-            <div className="report-kpi-card report-kpi-sales"><span>Net sales</span><strong>{formatCurrency(summary.netSales)}</strong><small>After refunds</small></div>
-            <div className="report-kpi-card"><span>Transactions</span><strong>{summary.transactionCount || 0}</strong><small>Completed sales</small></div>
-            <div className="report-kpi-card"><span>Items sold</span><strong>{formatQuantity(summary.totalItemsSold)}</strong><small>{formatCurrency(summary.totalTax)} tax collected</small></div>
-            <div className="report-kpi-card"><span>Average basket</span><strong>{formatCurrency(averageBasket)}</strong><small>Net sales per transaction</small></div>
-            <div className="report-kpi-card report-kpi-profit"><span>Estimated profit</span><strong>{formatCurrency(summary.estimatedProfit)}</strong><small>Based on recorded cost</small></div>
+            <div className="report-kpi-card report-kpi-sales"><span>Net sales</span><AnimatedNumber as="strong" value={summary.netSales} pageKey="reports" format={formatCurrency} /><small>After refunds</small></div>
+            <div className="report-kpi-card"><span>Transactions</span><AnimatedNumber as="strong" value={summary.transactionCount || 0} pageKey="reports" integer /><small>Completed sales</small></div>
+            <div className="report-kpi-card"><span>Items sold</span><AnimatedNumber as="strong" value={summary.totalItemsSold} pageKey="reports" format={formatQuantity} integer /><small><AnimatedNumber value={summary.totalTax} pageKey="reports" format={formatCurrency} /> tax collected</small></div>
+            <div className="report-kpi-card"><span>Average basket</span><AnimatedNumber as="strong" value={averageBasket} pageKey="reports" format={formatCurrency} /><small>Net sales per transaction</small></div>
+            <div className="report-kpi-card report-kpi-profit"><span>Estimated profit</span><AnimatedNumber as="strong" value={summary.estimatedProfit} pageKey="reports" format={formatCurrency} /><small>Based on recorded cost</small></div>
           </div>
 
           <div className="report-chart-grid">

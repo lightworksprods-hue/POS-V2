@@ -4,7 +4,8 @@
   "description": "JAT Marketing point-of-sale system.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "display": "fullscreen",
   "background_color": "#0b2d63",
   "theme_color": "#0b2d63",
   "icons": [

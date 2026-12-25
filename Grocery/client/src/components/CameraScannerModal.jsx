@@ -67,7 +67,9 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
   const [showScannedCart, setShowScannedCart] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
+  const [cameraBackdrop, setCameraBackdrop] = useState('');
   const scanNoticeTimerRef = useRef(null);
+  const cameraBackdropTimerRef = useRef(null);
 
   onCloseRef.current = onClose;
   onScanSuccessRef.current = onScanSuccess;
@@ -80,6 +82,7 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
     lastDecodedRef.current = { code: '', at: 0 };
     setCameraError('');
     setShowScannedCart(false);
+    setCameraBackdrop('');
 
     const startCamera = async () => {
       try {
@@ -132,6 +135,19 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
             // Most frame misses are expected while the barcode is out of focus.
           }
         );
+
+        const captureBackdrop = () => {
+          const video = document.querySelector('#camera-reader video');
+          if (!video || video.readyState < 2) return;
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth || 640;
+          canvas.height = video.videoHeight || 360;
+          const context = canvas.getContext('2d');
+          if (!context) return;
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          setCameraBackdrop(canvas.toDataURL('image/jpeg', 0.35));
+        };
+        cameraBackdropTimerRef.current = window.setInterval(captureBackdrop, 250);
       } catch (error) {
         if (!isActive) return;
         console.error('Camera scanner init error:', error);
@@ -146,6 +162,9 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
       isActive = false;
       window.clearTimeout(scanResetTimerRef.current);
       window.clearTimeout(scanNoticeTimerRef.current);
+      window.clearInterval(cameraBackdropTimerRef.current);
+      cameraBackdropTimerRef.current = null;
+      setCameraBackdrop('');
       const scanner = scannerRef.current;
       scannerRef.current = null;
       isScanningRef.current = false;
@@ -209,18 +228,15 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
   return (
     <div className="camera-scanner-screen" role="dialog" aria-modal="true" aria-label="Barcode camera scanner">
       <div className="camera-scanner-container">
+        {cameraBackdrop && (
+          <div
+            className="camera-scanner-backdrop"
+            aria-hidden="true"
+            style={{ backgroundImage: `url("${cameraBackdrop}")` }}
+          />
+        )}
         <div id="camera-reader"></div>
         <div id="camera-photo-reader" className="camera-photo-reader" aria-hidden="true"></div>
-        <button
-          type="button"
-          className="camera-scanner-cart-button"
-          onClick={() => setShowScannedCart((open) => !open)}
-          aria-label={`Show scanned products (${cartItems.length})`}
-          aria-expanded={showScannedCart}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
-          {cartItems.length > 0 && <b>{cartItems.length}</b>}
-        </button>
         {scanNotice && <div className="camera-scan-notice" role="status">✓ {scanNotice}</div>}
         {showScannedCart && (
           <aside className="camera-scanned-cart" aria-label="Scanned products">
@@ -242,7 +258,6 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
         )}
         <div className="camera-scan-guide" aria-hidden="true">
           <div className="camera-scan-guide-frame"></div>
-          <span>Align the barcode inside the frame</span>
         </div>
         {cameraError && <p className="camera-scanner-error" role="alert">{cameraError}</p>}
         <input

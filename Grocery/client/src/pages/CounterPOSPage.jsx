@@ -89,10 +89,12 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   const [completedSale, setCompletedSale] = useState(null);
   const [weightProduct, setWeightProduct] = useState(null);
   const [showClearCartConfirm, setShowClearCartConfirm] = useState(false);
+  const [longPressItem, setLongPressItem] = useState(null);
   const [showDeleteAllTransactionsConfirm, setShowDeleteAllTransactionsConfirm] = useState(false);
   const [isDeletingAllTransactions, setIsDeletingAllTransactions] = useState(false);
 
   const productInputRef = useRef(null);
+  const longPressTimerRef = useRef(null);
   const posLocked = !isAdmin && cashDrawerOpen !== true;
 
   useEffect(() => {
@@ -600,7 +602,20 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   // Remove Item from Cart
   const handleRemoveItem = (productId) => {
     setCart((prevCart) => prevCart.filter((item) => item.product.id !== productId));
+    setLongPressItem(null);
     focusProductInput();
+  };
+
+  const startMobileLongPress = (item) => {
+    if (!window.matchMedia?.('(max-width: 1024px)').matches) return;
+    window.clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = window.setTimeout(() => {
+      setLongPressItem(item);
+    }, 600);
+  };
+
+  const cancelMobileLongPress = () => {
+    window.clearTimeout(longPressTimerRef.current);
   };
 
   // Clear Entire Cart with confirmation
@@ -1351,6 +1366,11 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
                 role="button"
                 tabIndex={0}
                 onClick={() => setLastAddedProductId(item.product.id)}
+                onTouchStart={() => startMobileLongPress(item)}
+                onTouchEnd={cancelMobileLongPress}
+                onTouchCancel={cancelMobileLongPress}
+                onTouchMove={cancelMobileLongPress}
+                onContextMenu={(event) => event.preventDefault()}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -1664,6 +1684,30 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
             <div className="modal-footer">
               <button className="btn btn-secondary" type="button" onClick={() => setShowClearCartConfirm(false)}>Keep Cart</button>
               <button className="btn btn-primary" type="button" onClick={confirmClearCart}>Clear Cart</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {longPressItem && (
+        <div className="modal-overlay" onMouseDown={() => setLongPressItem(null)}>
+          <div
+            className="modal-dialog long-press-remove-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="long-press-remove-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div className="modal-title" id="long-press-remove-title">Remove product?</div>
+              <button className="modal-close-btn" type="button" onClick={() => setLongPressItem(null)} aria-label="Close">×</button>
+            </div>
+            <div className="modal-body clear-cart-body">
+              Remove <strong>{longPressItem.product.name}</strong> from the current cart?
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" type="button" onClick={() => setLongPressItem(null)}>Keep item</button>
+              <button className="btn btn-primary" type="button" onClick={() => handleRemoveItem(longPressItem.product.id)}>Remove</button>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 const numberValue = (value) => Number(value || 0);
 
@@ -166,10 +167,10 @@ export default function CashDrawerPage({ onSessionChange }) {
       ) : (
         <>
           <div className="cash-summary-grid">
-            <div className="metric-card"><span>Opening cash</span><strong>{formatCurrency(summary.session.openingCash)}</strong></div>
-            <div className="metric-card"><span>Cash sales</span><strong>{formatCurrency(summary.netCashSales)}</strong><small>After refunds: {formatCurrency(summary.refunded)}</small></div>
-            <div className="metric-card"><span>Withdrawals</span><strong>{formatCurrency(summary.withdrawals)}</strong><small>Cash-in: {formatCurrency(summary.cashIns)}</small></div>
-            <div className="metric-card metric-card-highlight"><span>Expected cash</span><strong>{formatCurrency(expectedCash)}</strong><small>Count this amount before closing</small></div>
+            <div className="metric-card"><span>Opening cash</span><AnimatedNumber as="strong" value={summary.session.openingCash} pageKey="cash-drawer" format={formatCurrency} /></div>
+            <div className="metric-card"><span>Cash sales</span><AnimatedNumber as="strong" value={summary.netCashSales} pageKey="cash-drawer" format={formatCurrency} /><small>After refunds: <AnimatedNumber value={summary.refunded} pageKey="cash-drawer" format={formatCurrency} /></small></div>
+            <div className="metric-card"><span>Withdrawals</span><AnimatedNumber as="strong" value={summary.withdrawals} pageKey="cash-drawer" format={formatCurrency} /><small>Cash-in: <AnimatedNumber value={summary.cashIns} pageKey="cash-drawer" format={formatCurrency} /></small></div>
+            <div className="metric-card metric-card-highlight"><span>Expected cash</span><AnimatedNumber as="strong" value={expectedCash} pageKey="cash-drawer" format={formatCurrency} /><small>Count this amount before closing</small></div>
           </div>
 
           <div className="cash-action-grid">

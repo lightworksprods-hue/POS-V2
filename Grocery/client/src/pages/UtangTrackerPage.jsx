@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { formatCurrency } from '../utils/formatters';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 const STORAGE_KEY = 'jat-pos-utang-records';
 
@@ -71,7 +72,7 @@ export default function UtangTrackerPage() {
 
       <div className="utang-summary-card">
         <span>Total outstanding</span>
-        <strong>{formatCurrency(totalOutstanding)}</strong>
+        <AnimatedNumber as="strong" value={totalOutstanding} pageKey="utang" format={formatCurrency} />
         <small>{outstanding.length} unpaid account{outstanding.length === 1 ? '' : 's'}</small>
       </div>
 

@@ -22,9 +22,11 @@ export default function AlertToast({ type = 'success', message, onClose }) {
     <div className="alert-modal-backdrop">
       <div className={`alert-modal-card ${type}`} role={type === 'error' ? 'alert' : 'status'}>
         <div className="alert-modal-icon" aria-hidden="true">{type === 'error' ? '!' : '✓'}</div>
-        <h3>{type === 'error' ? 'Something went wrong' : 'Success'}</h3>
-        <p>{message}</p>
-        <button type="button" className="alert-modal-ok" onClick={onClose}>OK</button>
+        <div className="alert-modal-copy">
+          <h3>{type === 'error' ? 'Something went wrong' : 'Success'}</h3>
+          <p>{message}</p>
+        </div>
+        <button type="button" className="alert-modal-ok" onClick={onClose}>Close</button>
       </div>
     </div>
   );

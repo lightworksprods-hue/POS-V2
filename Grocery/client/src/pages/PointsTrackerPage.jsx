@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 function normalizePhone(value) {
   return String(value || '').replace(/[^\d+]/g, '');
@@ -93,7 +94,7 @@ export default function PointsTrackerPage() {
         {result && (
           <div className="points-tracker-result" role="status">
             <span className="points-tracker-result-label">Available points</span>
-            <strong>{Number(result.pointsBalance || 0).toLocaleString()}</strong>
+            <AnimatedNumber as="strong" value={result.pointsBalance || 0} pageKey="points" integer />
             <span className="points-tracker-result-caption">loyalty points</span>
             {result.updatedAt && (
               <small>Last updated {new Date(result.updatedAt).toLocaleDateString()}</small>

@@ -5,6 +5,7 @@ import { formatCurrency, formatDateTime } from '../utils/formatters';
 import ReceiptModal from '../components/ReceiptModal';
 import { useAuth } from '../context/AuthContext';
 import { downloadCsv, printReport } from '../utils/reportExport';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 const TRANSACTIONS_PER_PAGE = 10;
 const getTodayInput = () => {
@@ -381,8 +382,8 @@ export default function TransactionsPage({ storeInfo }) {
       {successMessage && <AlertToast message={successMessage} onClose={() => setSuccessMessage('')} />}
 
       <div className="sales-overview-grid">
-        <div className="sales-overview-card sales-overview-primary"><span>{summaryScopeLabel} total</span><strong>{formatCurrency(pageSalesTotal)}</strong><small>{totalSales} transactions in the {summaryScopeLabel}</small></div>
-        <div className="sales-overview-card"><span>Completed transactions</span><strong>{completedCount}</strong><small>{totalSales ? `${Math.round((completedCount / totalSales) * 100)}% of ${summaryScopeLabel}` : 'No transactions'}</small></div>
+        <div className="sales-overview-card sales-overview-primary"><span>{summaryScopeLabel} total</span><AnimatedNumber as="strong" value={pageSalesTotal} pageKey="transactions" format={formatCurrency} /><small><AnimatedNumber value={totalSales} pageKey="transactions" integer /> transactions in the {summaryScopeLabel}</small></div>
+        <div className="sales-overview-card"><span>Completed transactions</span><AnimatedNumber as="strong" value={completedCount} pageKey="transactions" integer /><small>{totalSales ? `${Math.round((completedCount / totalSales) * 100)}% of ${summaryScopeLabel}` : 'No transactions'}</small></div>
         <div className="sales-overview-card"><span>Refunded / partial</span><strong>{refundedCount}</strong><small>Review before closing drawer</small></div>
         <div className="sales-overview-card"><span>Digital payments</span><strong>{electronicSales.reduce((sum, item) => sum + item.count, 0)}</strong><small>GCash / QRPH in {summaryScopeLabel}</small></div>
       </div>

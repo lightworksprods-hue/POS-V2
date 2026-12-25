@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 function ActionIcon({ type }) {
   const paths = {
@@ -48,6 +49,25 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
   const transactionCount = Number(today.transactionCount || 0);
   const lowStockCount = Number(stats?.lowStockCount || 0);
   const customerCount = Number(stats?.customerCount || 0);
+  const salesTrend = Array.isArray(stats?.salesTrend) && stats.salesTrend.length
+    ? stats.salesTrend.map((value) => Number(value || 0))
+    : [0, 0, 0, 0, 0, 0, salesTotal];
+  const trendMin = Math.min(...salesTrend);
+  const trendMax = Math.max(...salesTrend);
+  const trendRange = trendMax - trendMin || 1;
+  const trendCoordinates = salesTrend.map((value, index) => {
+    const x = salesTrend.length === 1 ? 6 : (index / (salesTrend.length - 1)) * 112 + 4;
+    const y = 34 - ((value - trendMin) / trendRange) * 27;
+    return { x: x.toFixed(1), y: y.toFixed(1) };
+  });
+  const trendPoints = trendCoordinates.map(({ x, y }) => `${x},${y}`).join(' ');
+  const trendAreaPoints = `${trendPoints} 116,38 4,38`;
+  const latestSales = salesTrend[salesTrend.length - 1] || 0;
+  const previousSales = salesTrend[salesTrend.length - 2] || 0;
+  const isTrendRising = latestSales >= previousSales;
+  const trendPercent = previousSales > 0
+    ? Math.abs(((latestSales - previousSales) / previousSales) * 100)
+    : latestSales > 0 ? 100 : 0;
   const statSlides = [
     { label: 'Inventory alerts', value: lowStockCount, note: lowStockCount ? 'Needs attention' : 'All stock is healthy' },
     { label: 'Loyalty customers', value: customerCount, note: 'Registered customers' },
@@ -103,10 +123,17 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
         <div className="mobile-home-sales-card">
           <div>
             <span>Total Sales (Today)</span>
-            <strong>{formatCurrency(salesTotal)}</strong>
+            <AnimatedNumber as="strong" value={salesTotal} pageKey="home" format={formatCurrency} />
             <small>— {transactionCount ? `${transactionCount} completed order${transactionCount === 1 ? '' : 's'}` : 'No completed orders yet'}</small>
           </div>
-          <span className="mobile-home-store-icon" aria-hidden="true">▥</span>
+          <span className="mobile-home-store-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" focusable="false">
+              <path d="M10 25h44l-4-12H14l-4 12Z" />
+              <path d="M13 25v25h38V25M9 25h46" />
+              <path d="M20 50V35h10v15M38 32h7v7h-7M38 43h7v7h-7" />
+              <path d="M10 25c0 4 3 7 7 7s7-3 7-7c0 4 3 7 7 7s7-3 7-7c0 4 3 7 7 7s7-3 7-7" />
+            </svg>
+          </span>
         </div>
 
         <div
@@ -126,7 +153,7 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
           <div className="mobile-home-stat-card" key={currentStat.label}>
             <div className="mobile-home-stat-content">
               <span>{currentStat.label}</span>
-              <strong>{currentStat.value.toLocaleString()}</strong>
+              <AnimatedNumber as="strong" value={currentStat.value} pageKey="home" integer />
               <small>{currentStat.note}</small>
             </div>
           </div>
@@ -147,8 +174,21 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
 
         <div className="mobile-home-month-card">
           <span>Today’s Sales</span>
-          <strong>{formatCurrency(salesTotal)}</strong>
+          <AnimatedNumber as="strong" value={salesTotal} pageKey="home" format={formatCurrency} />
           <b>{today.estimatedProfit ? `+${formatCurrency(today.estimatedProfit)} profit` : 'Keep growing your business'}</b>
+          <span className={`mobile-home-trend-badge ${isTrendRising ? 'is-rising' : 'is-falling'}`}>
+            <span aria-hidden="true">{isTrendRising ? '↗' : '↘'}</span> {trendPercent.toFixed(1)}%
+          </span>
+          <div className={`mobile-home-sales-trend ${isTrendRising ? 'is-rising' : 'is-falling'}`} aria-label={isTrendRising ? 'Sales are increasing' : 'Sales are not increasing'}>
+            <svg viewBox="0 0 120 40" role="img" aria-hidden="true">
+              <path className="mobile-home-sales-trend-grid" d="M4 38h112" />
+              <polygon className="mobile-home-sales-trend-area" points={trendAreaPoints} />
+              <polyline points={trendPoints} />
+              {trendCoordinates.map(({ x, y }, index) => (
+                <circle key={index} cx={x} cy={y} r="2.2" />
+              ))}
+            </svg>
+          </div>
         </div>
       </div>
 

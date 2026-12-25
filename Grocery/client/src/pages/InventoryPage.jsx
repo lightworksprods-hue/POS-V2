@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import AlertToast from '../components/AlertToast';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
 import { downloadCsv, printReport } from '../utils/reportExport';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 const LOW_STOCK_ITEMS_PER_PAGE = 10;
 
@@ -138,10 +139,14 @@ export default function InventoryPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div className="pos-panel-header" style={{ borderRadius: 'var(--radius-sm)' }}>
-        <h1 className="pos-panel-title" style={{ fontSize: '18px' }}>Inventory & Stock Control</h1>
-        <div className="report-toolbar-actions">
+    <div className="inventory-page">
+      <div className="inventory-page-header">
+        <div className="inventory-page-heading">
+          <h1>Inventory &amp; Stock Control</h1>
+          <p>Monitor valuation, stock levels, and product movement in one place.</p>
+        </div>
+        <div className="inventory-page-actions">
+          <div className="inventory-tab-bar" role="tablist" aria-label="Inventory sections">
           <button
             className={`btn ${activeTab === 'summary' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
             onClick={() => setActiveTab('summary')}
@@ -160,9 +165,11 @@ export default function InventoryPage() {
           >
             Adjust Stock
           </button>
-          <span className="export-toolbar-divider" />
-          <button className="btn btn-secondary btn-sm" onClick={exportInventoryCsv} disabled={!summary}>Export CSV</button>
-          <button className="btn btn-primary btn-sm" onClick={printInventoryReport} disabled={!summary}>Print / PDF</button>
+          </div>
+          <div className="inventory-export-actions">
+            <button className="btn btn-secondary btn-sm" onClick={exportInventoryCsv} disabled={!summary}>Export CSV</button>
+            <button className="btn btn-primary btn-sm" onClick={printInventoryReport} disabled={!summary}>Print / PDF</button>
+          </div>
         </div>
       </div>
 
@@ -171,26 +178,22 @@ export default function InventoryPage() {
 
       {/* OVERVIEW METRICS */}
       {activeTab === 'summary' && summary && (
-        <div className="dashboard-grid">
-          <div className="metric-card">
+        <div className="dashboard-grid inventory-metrics">
+          <div className="metric-card inventory-metric-card">
             <div className="metric-card-label">Total Inventory Valuation (Cost)</div>
-            <div className="metric-card-value">{formatCurrency(summary.totalValuationCost)}</div>
+            <AnimatedNumber as="div" className="metric-card-value" value={summary.totalValuationCost} pageKey="inventory" format={formatCurrency} />
           </div>
-          <div className="metric-card">
+          <div className="metric-card inventory-metric-card">
             <div className="metric-card-label">Retail Value (Expected Revenue)</div>
-            <div className="metric-card-value">{formatCurrency(summary.totalValuationRetail)}</div>
+            <AnimatedNumber as="div" className="metric-card-value" value={summary.totalValuationRetail} pageKey="inventory" format={formatCurrency} />
           </div>
-          <div className="metric-card">
+          <div className="metric-card inventory-metric-card inventory-metric-card-danger">
             <div className="metric-card-label">Out of Stock Items</div>
-            <div className="metric-card-value" style={{ color: 'var(--error)' }}>
-              {summary.outOfStockCount}
-            </div>
+            <AnimatedNumber as="div" className="metric-card-value" value={summary.outOfStockCount} pageKey="inventory" integer />
           </div>
-          <div className="metric-card">
+          <div className="metric-card inventory-metric-card inventory-metric-card-warning">
             <div className="metric-card-label">Low Stock Alerts</div>
-            <div className="metric-card-value" style={{ color: 'var(--warning)' }}>
-              {summary.lowStockCount}
-            </div>
+            <AnimatedNumber as="div" className="metric-card-value" value={summary.lowStockCount} pageKey="inventory" integer />
           </div>
         </div>
       )}
@@ -198,18 +201,20 @@ export default function InventoryPage() {
       {/* TAB 1: LOW STOCK ALERTS TABLE */}
       {activeTab === 'summary' && (
         <>
-        <div className="pos-panel">
-          <div className="pos-panel-header">
-            <span className="pos-panel-title">Low & Depleted Stock Items</span>
+        <div className="pos-panel inventory-alert-panel">
+          <div className="pos-panel-header inventory-section-header">
+            <div>
+              <span className="pos-panel-title">Low &amp; Depleted Stock Items</span>
+              <small>Products that need attention before the next sale.</small>
+            </div>
             <select
-              className="form-control"
+              className="form-control inventory-alert-filter"
               value={lowStockFilter}
               onChange={(event) => {
                 setLowStockFilter(event.target.value);
                 setLowStockPage(1);
               }}
               aria-label="Filter low stock alerts"
-              style={{ width: 'auto', minWidth: '150px' }}
             >
               <option value="ALL">All alerts</option>
               <option value="OUT_OF_STOCK">Out of stock</option>
@@ -231,9 +236,9 @@ export default function InventoryPage() {
               <tbody>
                 {filteredLowStockItems.length === 0 ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: 'var(--success)' }}>
+                    <td colSpan="6" className="inventory-empty-cell">
                       {lowStockItems.length === 0
-                        ? 'All active products are adequately stocked above minimum levels.'
+                        ? 'No stock alerts'
                         : 'No alerts match the selected filter.'}
                     </td>
                   </tr>
@@ -298,11 +303,14 @@ export default function InventoryPage() {
 
       {/* TAB 2: AUDIT TRAIL OF MOVEMENTS */}
       {activeTab === 'movements' && (
-        <div className="pos-panel">
-          <div className="pos-panel-header">
-            <span className="pos-panel-title">Stock Movement History (Sales, Restocks, Adjustments)</span>
+        <div className="pos-panel inventory-movement-panel">
+          <div className="pos-panel-header inventory-section-header inventory-movement-header">
+            <div>
+              <span className="pos-panel-title">Stock Movement History</span>
+              <small>Sales, restocks, and manual adjustments.</small>
+            </div>
           </div>
-          <div className="table-container">
+          <div className="table-container inventory-movement-table-wrap">
             <table className="pos-table">
               <thead>
                 <tr>
@@ -361,17 +369,15 @@ export default function InventoryPage() {
 
       {/* TAB 3: ADJUST STOCK FORM */}
       {activeTab === 'adjust' && (
-        <div className="pos-panel" style={{ maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
-          <div className="pos-panel-header">
+        <div className="pos-panel inventory-adjust-panel">
+          <div className="pos-panel-header inventory-section-header">
             <div>
               <span className="pos-panel-title">Adjust Stock</span>
-              <div style={{ marginTop: '4px', color: 'var(--secondary-text)', fontSize: '12px' }}>
-                Select a product, choose an action, and record the stock change.
-              </div>
+              <small>Select a product, choose an action, and record the stock change.</small>
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', padding: '20px' }}>
-          <form onSubmit={handleAdjustSubmit} style={{ alignSelf: 'start', position: 'sticky', top: '16px', padding: '18px', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--surface-color)' }}>
+          <div className="inventory-adjust-layout">
+          <form onSubmit={handleAdjustSubmit} className="inventory-adjust-form">
             <div className="form-group">
               <label className="field-label">Product *</label>
               <div className="inventory-product-filters">
@@ -392,21 +398,9 @@ export default function InventoryPage() {
                   {categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}
                 </select>
               </div>
-              <small className="inventory-filter-count">
-                {filteredAdjustmentProducts.length} product{filteredAdjustmentProducts.length === 1 ? '' : 's'} found
+              <small className="inventory-filter-count inventory-selection-hint">
+                Select a product from the stock list below.
               </small>
-              <select
-                className="form-control"
-                required
-                value={adjustmentData.productId}
-                onChange={(e) => setAdjustmentData({ ...adjustmentData, productId: e.target.value })}
-              >
-                {filteredAdjustmentProducts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {p.stockQuantity} {p.unit} in stock
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div className="form-group">
@@ -439,22 +433,22 @@ export default function InventoryPage() {
                   quantity: e.target.value === '' ? '' : parseInt(e.target.value, 10) || '',
                 })}
               />
-              <small style={{ display: 'block', marginTop: '5px', color: 'var(--secondary-text)' }}>
+              <small className="inventory-adjust-help">
                 {adjustmentData.type === 'MANUAL_ADJUSTMENT'
                   ? 'Enter the actual total quantity counted in the store.'
                   : 'Enter the number of units to add or remove.'}
               </small>
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '10px' }}>
+            <button type="submit" className="btn btn-primary inventory-adjust-submit">
               Save Stock Update
             </button>
           </form>
-          <div style={{ padding: '0 0 0' }}>
-            <div className="pos-panel-header" style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
+          <div className="inventory-products-panel">
+            <div className="pos-panel-header inventory-subsection-header">
               <span className="pos-panel-title">All Products & Current Stock</span>
             </div>
-            <div className="table-container" style={{ maxHeight: '600px', overflowY: 'auto' }}>
+            <div className="table-container inventory-products-table-wrap">
               <table className="pos-table">
                 <thead>
                   <tr>
@@ -466,19 +460,22 @@ export default function InventoryPage() {
                   {filteredAdjustmentProducts.map((product) => (
                     <tr
                       key={product.id}
-                      onClick={() => setAdjustmentData((previous) => ({ ...previous, productId: product.id }))}
+                      className={`inventory-product-row ${adjustmentData.productId === product.id ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        setAdjustmentData((previous) => ({ ...previous, productId: product.id }));
+                        setProductSearch(product.name);
+                        setProductCategory(product.category?.name || 'ALL');
+                      }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
                           setAdjustmentData((previous) => ({ ...previous, productId: product.id }));
+                          setProductSearch(product.name);
+                          setProductCategory(product.category?.name || 'ALL');
                         }
                       }}
                       tabIndex="0"
                       role="button"
-                      style={{
-                        cursor: 'pointer',
-                        backgroundColor: adjustmentData.productId === product.id ? 'var(--light-pink)' : undefined,
-                      }}
                       title="Select this product for stock adjustment"
                     >
                       <td><strong>{product.name}</strong><div style={{ fontSize: '11px', color: 'var(--secondary-text)' }}>{product.category?.name || 'Uncategorized'}</div></td>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { formatCurrency } from '../utils/formatters';
+import AnimatedNumber from '../components/AnimatedNumber';
 
 export default function PriceScannerPage() {
   const [barcode, setBarcode] = useState('');
@@ -123,7 +124,7 @@ export default function PriceScannerPage() {
           {product ? (
             <>
               <h2>{product.name}</h2>
-              <div className="price-scanner-price">{formatCurrency(product.sellingPrice)}</div>
+              <AnimatedNumber as="div" className="price-scanner-price" value={product.sellingPrice} pageKey="price-scanner" format={formatCurrency} />
             </>
           ) : (
             <div className="price-scanner-empty">
