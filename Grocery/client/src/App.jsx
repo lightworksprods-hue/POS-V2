@@ -1,9 +1,9 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { api } from './services/api';
-import TopBar from './layouts/TopBar';
 import CounterPOSPage from './pages/CounterPOSPage';
 import LoginPage from './pages/LoginPage';
+import PriceScannerPage from './pages/PriceScannerPage';
 
 const ProductsPage = lazy(() => import('./pages/ProductsPage'));
 const InventoryPage = lazy(() => import('./pages/InventoryPage'));
@@ -32,45 +32,7 @@ export default function App() {
   const [pendingSales, setPendingSales] = useState(() => getPendingSales().length);
   const [failedSales, setFailedSales] = useState(() => getFailedSales().length);
   const [queueVersion, setQueueVersion] = useState(0);
-  const [subscriptionStatus, setSubscriptionStatus] = useState(null);
-  const [showSubscriptionReminder, setShowSubscriptionReminder] = useState(false);
-  const [subscriptionCountdown, setSubscriptionCountdown] = useState(5);
-
-  useEffect(() => {
-    if (!showSubscriptionReminder || !subscriptionStatus?.overdue) return undefined;
-    setSubscriptionCountdown(5);
-    const timer = setInterval(() => {
-      setSubscriptionCountdown((current) => {
-        if (current <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return current - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [showSubscriptionReminder, subscriptionStatus?.overdue]);
-
-  useEffect(() => {
-    if (!user || isSuperAdmin) {
-      setSubscriptionStatus(null);
-      setShowSubscriptionReminder(false);
-      return undefined;
-    }
-    let cancelled = false;
-    const loadSubscriptionStatus = async () => {
-      try {
-        const response = await api.getSubscriptionStatus();
-        if (!cancelled) {
-          setSubscriptionStatus(response.data);
-          setShowSubscriptionReminder(Boolean(response.data?.overdue));
-        }
-      } catch { /* Subscription reminders should not prevent POS access. */ }
-    };
-    loadSubscriptionStatus();
-    const timer = setInterval(loadSubscriptionStatus, 300000);
-    return () => { cancelled = true; clearInterval(timer); };
-  }, [user, isSuperAdmin]);
+  const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!user || isAdmin) return undefined;
@@ -99,6 +61,56 @@ export default function App() {
     window.addEventListener('keydown', handleCashierPageShortcuts, true);
     return () => window.removeEventListener('keydown', handleCashierPageShortcuts, true);
   }, [user, isAdmin]);
+
+  useEffect(() => {
+    const handlePriceScannerShortcut = (event) => {
+      const isPriceCheckerShortcut = event.ctrlKey && !event.altKey && !event.shiftKey
+        && (event.key === '9' || event.code === 'Digit9' || event.code === 'Numpad9');
+      if (isPriceCheckerShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveTab((current) => current === 'price-checker' ? 'pos' : 'price-checker');
+        return;
+      }
+
+      if (event.key === 'Escape' && activeTab === 'price-checker') {
+        event.preventDefault();
+        setActiveTab('pos');
+      }
+    };
+
+    window.addEventListener('keydown', handlePriceScannerShortcut, true);
+    return () => window.removeEventListener('keydown', handlePriceScannerShortcut, true);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const handleGlobalEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      if (activeTab !== 'pos') setActiveTab('pos');
+    };
+
+    window.addEventListener('keydown', handleGlobalEscape);
+    return () => window.removeEventListener('keydown', handleGlobalEscape);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const handleShortcutMenu = (event) => {
+      const isMenuShortcut = event.ctrlKey && !event.altKey && !event.shiftKey
+        && (event.key === '0' || event.code === 'Digit0' || event.code === 'Numpad0');
+
+      if (isMenuShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsShortcutMenuOpen((open) => !open);
+      } else if (event.key === 'Escape' && isShortcutMenuOpen) {
+        event.preventDefault();
+        setIsShortcutMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleShortcutMenu, true);
+    return () => window.removeEventListener('keydown', handleShortcutMenu, true);
+  }, [isShortcutMenuOpen]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -145,7 +157,7 @@ export default function App() {
       setActiveTab('reports');
       return;
     }
-    if (user && !isAdmin && !['pos', 'products', 'cash', 'transactions'].includes(activeTab)) {
+    if (user && !isAdmin && !['pos', 'products', 'cash', 'transactions', 'price-checker'].includes(activeTab)) {
       setActiveTab(cashDrawerOpen === false ? 'cash' : 'pos');
     }
   }, [user, isAdmin, isSuperAdmin, activeTab, cashDrawerOpen]);
@@ -229,35 +241,47 @@ export default function App() {
     return <LoginPage />;
   }
 
+  const shortcutMenuItems = [
+    { tab: 'pos', label: 'Counter POS', available: !isSuperAdmin && (isAdmin || cashDrawerOpen === true) },
+    { tab: 'price-checker', label: 'Price Checker', available: !isSuperAdmin },
+    { tab: 'products', label: 'Products', available: isAdmin && !isSuperAdmin },
+    { tab: 'inventory', label: 'Inventory', available: isAdmin },
+    { tab: 'transactions', label: 'Transactions', available: isAdmin || user?.role === 'CASHIER' },
+    { tab: 'cash', label: 'Cash Drawer', available: !isSuperAdmin },
+    { tab: 'reports', label: 'Reports & Stats', available: isAdmin },
+    { tab: 'settings', label: 'Settings', available: isAdmin },
+  ].filter((item) => item.available);
+
   return (
     <div className={`app-container app-${activeTab}`}>
-      <TopBar
-        storeInfo={storeInfo}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        canUsePOS={isAdmin || cashDrawerOpen === true}
-        theme={theme}
-        onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
-      />
+      {isShortcutMenuOpen && (
+        <div className="modal-overlay shortcut-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcut-menu-title" onMouseDown={() => setIsShortcutMenuOpen(false)}>
+          <div className="shortcut-menu-dialog" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="shortcut-menu-header">
+              <div>
+                <h2 id="shortcut-menu-title">Settings</h2>
+              </div>
+              <button type="button" onClick={() => setIsShortcutMenuOpen(false)} aria-label="Close menu">×</button>
+            </div>
+            <div className="shortcut-menu-options">
+              {shortcutMenuItems.map((item, index) => (
+                <button
+                  type="button"
+                  key={item.tab}
+                  className={activeTab === item.tab ? 'is-active' : ''}
+                  onClick={() => { setActiveTab(item.tab); setIsShortcutMenuOpen(false); }}
+                >
+                  <span className="shortcut-menu-index">{index + 1}</span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="shortcut-menu-footer">Press Esc to close</div>
+          </div>
+        </div>
+      )}
 
       <main className={`main-viewport ${activeTab === 'pos' ? 'pos-main-viewport' : ''}`}>
-        {showSubscriptionReminder && subscriptionStatus?.overdue && (
-          <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="subscription-reminder-title">
-            <div className="modal-dialog" style={{ maxWidth: '520px' }} onMouseDown={(event) => event.stopPropagation()}>
-              <div className="modal-header">
-                <h2 className="modal-title" id="subscription-reminder-title">Subscription payment overdue</h2>
-              </div>
-              <div className="modal-body">
-                <p>The administrator subscription payment for <strong>{subscriptionStatus.billingMonth}/{subscriptionStatus.billingYear}</strong> has not been recorded.</p>
-                <p style={{ color: 'var(--error)' }}>Payment was due on the {subscriptionStatus.dueDay}th day of the month. Please contact the superadmin to confirm payment.</p>
-                <p style={{ textAlign: 'center', fontWeight: 'bold', marginBottom: 0 }}>
-                  {subscriptionCountdown > 0 ? `Please wait ${subscriptionCountdown} seconds...` : 'You may continue.'}
-                </p>
-              </div>
-              <div className="modal-footer"><button className="btn btn-primary" disabled={subscriptionCountdown > 0} onClick={() => setShowSubscriptionReminder(false)}>{subscriptionCountdown > 0 ? `Continue (${subscriptionCountdown})` : 'Continue'}</button></div>
-            </div>
-          </div>
-        )}
         {failedSales > 0 && (
           <div className="offline-queue-warning">
             <span>{failedSales} offline sale{failedSales === 1 ? '' : 's'} need attention because the server rejected them.</span>
@@ -271,6 +295,9 @@ export default function App() {
               cashDrawerOpen={cashDrawerOpen}
               onOpenCashDrawer={() => setActiveTab('cash')}
             />
+          )}
+          {activeTab === 'price-checker' && !isSuperAdmin && (
+            <PriceScannerPage />
           )}
           {activeTab === 'products' && !isSuperAdmin && <ProductsPage />}
           {activeTab === 'inventory' && isAdmin && <InventoryPage />}

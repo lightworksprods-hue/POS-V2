@@ -322,7 +322,7 @@ model Refund {
 
 model StoreSettings {
   id             String    @id @default(uuid())
-  storeName      String    @default("MONA")
+  storeName      String    @default("JAT MARKETING")
   storeAddress   String    @default("123 Market Avenue, Metro Manila")
   phone          String    @default("+63 912 345 6789")
   taxRate        Decimal   @default(0.00) @db.Decimal(5, 2)

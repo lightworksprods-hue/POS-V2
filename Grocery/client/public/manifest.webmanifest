@@ -1,17 +1,17 @@
 {
-  "name": "Mona's Grocery Store",
-  "short_name": "Mona Grocery",
-  "description": "Mona's Grocery Store point-of-sale system.",
+  "name": "JAT Marketing POS",
+  "short_name": "JAT POS",
+  "description": "JAT Marketing point-of-sale system.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fff7fa",
-  "theme_color": "#c2185b",
+  "background_color": "#0b2d63",
+  "theme_color": "#0b2d63",
   "icons": [
     {
-      "src": "/mona-removebg-preview.png",
-      "sizes": "432x578",
-      "type": "image/png",
+      "src": "/jat-pos-logo.svg",
+      "sizes": "720x220",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]

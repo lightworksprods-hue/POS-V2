@@ -29,7 +29,7 @@ export function downloadCsv(filename, sections) {
   URL.revokeObjectURL(url);
 }
 
-export function printReport({ title, subtitle, storeName = "Mona's Grocery Store", summary = [], columns, rows }) {
+export function printReport({ title, subtitle, storeName = 'JAT MARKETING', summary = [], columns, rows }) {
   const printWindow = window.open('', '_blank', 'width=1000,height=760');
   if (!printWindow) return false;
 
@@ -47,7 +47,7 @@ export function printReport({ title, subtitle, storeName = "Mona's Grocery Store
     .summary-card{border:1px solid #e5e7eb;border-radius:8px;padding:12px}.summary-card span{display:block;color:#667085;font-size:10px;text-transform:uppercase}.summary-card strong{display:block;margin-top:7px;font-size:17px;color:#c2185b}
     table{width:100%;border-collapse:collapse;font-size:11px}th{background:#fff1f5;color:#8f1248;text-align:left;font-size:10px;text-transform:uppercase}th,td{padding:9px;border:1px solid #e5e7eb}td{vertical-align:top}
     .footer{margin-top:20px;color:#667085;font-size:10px;text-align:right}@media print{body{margin:12mm}.summary-card{break-inside:avoid}}
-  </style></head><body><header class="report-head"><img src="/mona-removebg-preview.png" alt="Store logo"><div><h1 class="brand">${escapeHtml(storeName)}</h1><p class="subtitle">${escapeHtml(title)} · ${escapeHtml(subtitle)}</p></div></header>
+  </style></head><body><header class="report-head"><img src="/jat-pos-logo.svg" alt="JAT POS logo"><div><h1 class="brand">${escapeHtml(storeName)}</h1><p class="subtitle">${escapeHtml(title)} · ${escapeHtml(subtitle)}</p></div></header>
   <section class="summary">${summaryHtml}</section><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml || '<tr><td colspan="99">No records found.</td></tr>'}</tbody></table><div class="footer">Generated ${escapeHtml(new Date().toLocaleString('en-PH'))}</div><script>window.onload=()=>{window.print();window.onafterprint=()=>window.close()}</script></body></html>`);
   printWindow.document.close();
   return true;

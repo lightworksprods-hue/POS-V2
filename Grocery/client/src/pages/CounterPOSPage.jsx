@@ -4,8 +4,11 @@ import { formatCurrency, roundMoney } from '../utils/formatters';
 import ReceiptModal from '../components/ReceiptModal';
 import AlertToast from '../components/AlertToast';
 import WeightPromptModal from '../components/WeightPromptModal';
+import CameraScannerModal from '../components/CameraScannerModal';
 import { cacheProducts, getCachedProducts, isNetworkError, queueSale } from '../utils/offlineStore';
 import { useAuth } from '../context/AuthContext';
+
+const POS_CART_STORAGE_KEY = 'mona-pos-active-cart';
 
 function formatTenderedInput(value, showDecimals = false) {
   if (value === '') return '';
@@ -21,14 +24,31 @@ function formatTenderedInput(value, showDecimals = false) {
 }
 
 export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpenCashDrawer }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const [registerClock, setRegisterClock] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState('');
+  const [isProductSearchOpen, setIsProductSearchOpen] = useState(false);
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
+  const [manualSelectedProduct, setManualSelectedProduct] = useState(null);
+  const [manualQuantity, setManualQuantity] = useState('1');
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isTransactionEditMode, setIsTransactionEditMode] = useState(false);
+  const manualSearchInputRef = useRef(null);
+  const manualQuantityInputRef = useRef(null);
   const [scanQuantity, setScanQuantity] = useState('');
   const [highlightedSearchIndex, setHighlightedSearchIndex] = useState(-1);
   const [catalogProducts, setCatalogProducts] = useState([]);
 
   // Cart State
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState(() => {
+    try {
+      const savedCart = sessionStorage.getItem(POS_CART_STORAGE_KEY);
+      return savedCart ? JSON.parse(savedCart) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [lastAddedProductId, setLastAddedProductId] = useState(null);
   const [quantityDrafts, setQuantityDrafts] = useState({});
   const [orderDiscountPercent, setOrderDiscountPercent] = useState(0);
 
@@ -50,7 +70,6 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   // Status & Modals
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [pendingSuccessMessage, setPendingSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedSale, setCompletedSale] = useState(null);
   const [weightProduct, setWeightProduct] = useState(null);
@@ -61,6 +80,22 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   const productInputRef = useRef(null);
   const posLocked = !isAdmin && cashDrawerOpen !== true;
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setRegisterClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Keep an unfinished transaction when the cashier temporarily opens the
+  // Price Checker or another page. The cart is cleared naturally after
+  // checkout or when the cashier clears the transaction.
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(POS_CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // Session storage may be unavailable in restricted browser contexts.
+    }
+  }, [cart]);
+
   // Keep the destructive history action out of the visible cashier toolbar.
   // Ctrl+D opens the existing confirmation dialog; it never archives directly.
   // Ctrl+Q focuses the scan quantity field and selects its current value so
@@ -70,7 +105,65 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   // Ctrl+C opens the existing clear-cart confirmation.
   useEffect(() => {
     const handlePosShortcuts = (event) => {
+      const isPaymentShortcut = event.ctrlKey && !event.altKey && !event.shiftKey
+        && (event.key === '1' || event.code === 'Digit1' || event.code === 'Numpad1');
+      const isProductSearchShortcut = event.ctrlKey && !event.altKey && !event.shiftKey
+        && (event.key === '4' || event.code === 'Digit4' || event.code === 'Numpad4');
+      const isTransactionEditShortcut = event.ctrlKey && !event.altKey && !event.shiftKey
+        && (event.key === '7' || event.code === 'Digit7' || event.code === 'Numpad7');
+
+      if (isPaymentShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (cart.length > 0) setIsPaymentModalOpen(true);
+        return;
+      }
+
+      if (event.key === 'Escape' && isProductSearchOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchQuery('');
+        setManualSelectedProduct(null);
+        setIsProductSearchOpen(false);
+        return;
+      }
+
       if (posLocked) return;
+
+      if (isProductSearchShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsProductSearchOpen(true);
+        setManualSelectedProduct(null);
+        setManualQuantity('1');
+        setSearchQuery('');
+        window.requestAnimationFrame(() => {
+          manualSearchInputRef.current?.focus();
+          manualSearchInputRef.current?.select();
+        });
+        return;
+      }
+
+      if (isTransactionEditShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (cart.length > 0) setIsTransactionEditMode(true);
+        return;
+      }
+
+      if (event.key === 'Escape' && isPaymentModalOpen) {
+        event.preventDefault();
+        setIsPaymentModalOpen(false);
+        return;
+      }
+
+      if (event.key === 'Escape' && isTransactionEditMode) {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsTransactionEditMode(false);
+        setQuantityDrafts({});
+        return;
+      }
 
       if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd') {
         event.preventDefault();
@@ -109,7 +202,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
 
     window.addEventListener('keydown', handlePosShortcuts, true);
     return () => window.removeEventListener('keydown', handlePosShortcuts, true);
-  }, [cart.length, posLocked]);
+  }, [cart.length, isPaymentModalOpen, isProductSearchOpen, isTransactionEditMode, posLocked]);
 
   // Keep one field ready for either product search or a barcode scanner.
   useEffect(() => {
@@ -171,6 +264,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
           isReward: true,
         }];
       });
+      setLastAddedProductId(rewardProduct.id);
       setSelectedRewardId('');
       setCustomerLookupMessage(`${rewardProduct.name} added to the cart. Points will be deducted after checkout.`);
     } catch (error) {
@@ -219,6 +313,14 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   }, [searchQuery]);
 
   const handleProductSearchKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setHighlightedSearchIndex(-1);
+      setSearchQuery('');
+      setIsProductSearchOpen(false);
+      setManualSelectedProduct(null);
+      return;
+    }
     if (!searchQuery.trim() || visibleSearchProducts.length === 0) return;
 
     if (event.key === 'ArrowDown') {
@@ -231,11 +333,26 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
       ));
     } else if (event.key === 'Enter' && highlightedSearchIndex >= 0) {
       event.preventDefault();
-      addProductToCart(visibleSearchProducts[highlightedSearchIndex]);
-    } else if (event.key === 'Escape') {
+      setManualSelectedProduct(visibleSearchProducts[highlightedSearchIndex]);
+      setManualQuantity('1');
+      window.requestAnimationFrame(() => manualQuantityInputRef.current?.focus());
+    } else if (event.key === 'Enter' && visibleSearchProducts.length === 1) {
       event.preventDefault();
-      setHighlightedSearchIndex(-1);
+      setManualSelectedProduct(visibleSearchProducts[0]);
+      setManualQuantity('1');
+      window.requestAnimationFrame(() => manualQuantityInputRef.current?.focus());
     }
+  };
+
+  const addManualProduct = () => {
+    if (!manualSelectedProduct) return;
+    const quantity = Number(manualQuantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
+    addProductToCartWithQuantity(manualSelectedProduct, quantity);
+    setSearchQuery('');
+    setManualSelectedProduct(null);
+    setManualQuantity('1');
+    setIsProductSearchOpen(false);
   };
 
   // Enter adds an exact barcode/SKU; otherwise the same field filters the catalog.
@@ -356,7 +473,17 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
     const quantityToAdd = Number(requestedQuantity);
     if (!Number.isFinite(quantityToAdd) || quantityToAdd <= 0) return;
 
+    const existingItem = cart.find((item) => item.product.id === product.id);
+    const resultingQuantity = Number(existingItem?.quantity || 0) + quantityToAdd;
+    if (maxPaidQuantity(product) < resultingQuantity) {
+      setErrorMessage(existingItem
+        ? `Cannot add more. "${product.name}" only has ${product.stockQuantity} in stock.`
+        : `Product "${product.name}" is currently out of stock.`);
+      return;
+    }
+
     setErrorMessage('');
+    setLastAddedProductId(product.id);
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex((item) => item.product.id === product.id);
 
@@ -365,11 +492,6 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
         const currentQty = updated[existingIndex].quantity;
         const newQty = Number((currentQty + quantityToAdd).toFixed(3));
 
-        if (maxPaidQuantity(product) < newQty) {
-          setErrorMessage(`Cannot add more. "${product.name}" only has ${product.stockQuantity} in stock.`);
-          return prevCart;
-        }
-
         updated[existingIndex] = {
           ...updated[existingIndex],
           quantity: newQty,
@@ -377,11 +499,6 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
         };
         return updated;
       } else {
-        if (maxPaidQuantity(product) < quantityToAdd) {
-          setErrorMessage(`Product "${product.name}" is currently out of stock.`);
-          return prevCart;
-        }
-
         const newItem = {
           product,
           quantity: quantityToAdd,
@@ -469,6 +586,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
 
   const confirmClearCart = () => {
     setCart([]);
+    setLastAddedProductId(null);
     setAmountTendered('');
     setPaymentReference('');
     setOrderDiscountPercent(0);
@@ -522,6 +640,8 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
     ? roundMoney(grossTotal - (grossTotal / (1 + (taxRate / 100))))
     : 0;
   const grandTotal = roundMoney(grossTotal);
+  const quickAddProducts = catalogProducts.slice(0, 30);
+  const lastScannedItem = cart.find((item) => item.product.id === lastAddedProductId) || cart[cart.length - 1];
 
   const numericTendered = Number(amountTendered || 0);
   const changeDue = Math.max(0, roundMoney(numericTendered - grandTotal));
@@ -591,6 +711,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
         setCompletedSale(res.data);
         // Reset current counter state
         setCart([]);
+        setLastAddedProductId(null);
         setAmountTendered('');
         setPaymentReference('');
         setOrderDiscountPercent(0);
@@ -601,8 +722,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
         setCustomerRewards([]);
         setSelectedRewardId('');
         setCustomerLookupMessage('');
-        const earnedPoints = Number(res.data.loyaltyPointsEarned || 0);
-        setPendingSuccessMessage(`Transaction ${res.data.transactionNumber} completed!${earnedPoints > 0 ? ` ${earnedPoints} loyalty point${earnedPoints === 1 ? '' : 's'} earned.` : ''}`);
+        setIsPaymentModalOpen(false);
       }
     } catch (err) {
       if (isNetworkError(err)) {
@@ -613,6 +733,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
 
         queueSale(payload);
         setCart([]);
+        setLastAddedProductId(null);
         setAmountTendered('');
         setPaymentReference('');
         setOrderDiscountPercent(0);
@@ -623,6 +744,7 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
         setCustomerRewards([]);
         setSelectedRewardId('');
         setCustomerLookupMessage('');
+        setIsPaymentModalOpen(false);
         setSuccessMessage('Sale saved offline. It will sync automatically when the connection returns.');
       } else {
         setErrorMessage(err.message || 'Checkout failed. Please try again.');
@@ -633,7 +755,190 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
   };
 
   return (
-    <div className={`pos-workspace ${posLocked ? 'is-locked' : ''}`} aria-disabled={posLocked}>
+    <div className={`pos-workspace ${posLocked ? 'is-locked' : ''} ${isProductSearchOpen ? 'is-search-open' : ''}`} aria-disabled={posLocked}>
+      <CameraScannerModal
+        isOpen={isCameraScannerOpen && !posLocked}
+        onClose={() => setIsCameraScannerOpen(false)}
+        onScanSuccess={(code) => {
+          setIsCameraScannerOpen(false);
+          handleProductSubmit(null, code);
+        }}
+      />
+      {isProductSearchOpen && (
+        <div className="manual-product-modal" role="dialog" aria-modal="true" aria-labelledby="manual-product-search-title">
+          <div className="manual-product-dialog">
+            <div className="manual-product-dialog-header">
+              <div>
+                <h2 id="manual-product-search-title">Search product</h2>
+              </div>
+              <button type="button" onClick={() => { setSearchQuery(''); setIsProductSearchOpen(false); }} aria-label="Close product search">×</button>
+            </div>
+            {!manualSelectedProduct && <>
+            <form className="manual-product-search-form" onSubmit={(event) => event.preventDefault()}>
+              <input
+                ref={manualSearchInputRef}
+                value={searchQuery}
+                onChange={(event) => { setSearchQuery(event.target.value); setManualSelectedProduct(null); setHighlightedSearchIndex(-1); }}
+                onKeyDown={handleProductSearchKeyDown}
+                placeholder="Type product name, SKU, or barcode"
+                autoComplete="off"
+                aria-label="Search product"
+              />
+            </form>
+            <div className="manual-product-results" role="listbox" aria-label="Product search results">
+              {visibleSearchProducts.length > 0 ? visibleSearchProducts.map((product, index) => (
+                <button
+                  type="button"
+                  key={product.id}
+                  className={highlightedSearchIndex === index ? 'is-highlighted' : ''}
+                  onClick={() => { setManualSelectedProduct(product); setManualQuantity('1'); window.requestAnimationFrame(() => manualQuantityInputRef.current?.focus()); }}
+                >
+                  <span><strong>{product.name}</strong><small>{product.sku} · {product.barcode}</small></span>
+                  <b>{formatCurrency(product.sellingPrice)}</b>
+                </button>
+              )) : (
+                <div className="manual-product-no-results">Type a product name to search.</div>
+              )}
+            </div>
+            </>}
+            {manualSelectedProduct && (
+              <div className="manual-product-quantity-panel">
+                <div className="manual-product-selected-info">
+                  <span className="manual-product-selected-label">Selected product</span>
+                  <strong>{manualSelectedProduct.name}</strong>
+                  <small>{formatCurrency(manualSelectedProduct.sellingPrice)} each</small>
+                </div>
+                <div className="manual-product-quantity-control">
+                  <label htmlFor="manual-product-quantity">Quantity</label>
+                  <input
+                    ref={manualQuantityInputRef}
+                    id="manual-product-quantity"
+                    type="number"
+                    min="0.001"
+                    step={isWeightProduct(manualSelectedProduct) ? '0.001' : '1'}
+                    max={maxPaidQuantity(manualSelectedProduct)}
+                    value={manualQuantity}
+                    onChange={(event) => setManualQuantity(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        addManualProduct();
+                      }
+                    }}
+                  />
+                </div>
+                <button type="button" className="btn btn-primary manual-product-add-button" onClick={addManualProduct}>
+                  Add to transaction
+                </button>
+              </div>
+            )}
+            <div className="manual-product-dialog-footer">Use arrows to select &nbsp; Enter choose/add &nbsp; Esc close</div>
+          </div>
+        </div>
+      )}
+      {isPaymentModalOpen && (
+        <div className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+          <div className="payment-modal-dialog">
+            <div className="payment-modal-header">
+              <div>
+                <h2 id="payment-modal-title">Complete transaction</h2>
+              </div>
+              <button type="button" onClick={() => setIsPaymentModalOpen(false)} aria-label="Close payment">×</button>
+            </div>
+
+            <div className="payment-modal-total">
+              <span>Total amount due</span>
+              <strong>{formatCurrency(grandTotal)}</strong>
+            </div>
+
+            <div className="payment-modal-body">
+              <label className="field-label">Payment method</label>
+              <div className="payment-method-selector">
+                {['CASH', 'GCASH', 'QRPH'].map((method) => (
+                  <button
+                    key={method}
+                    type="button"
+                    className={`payment-method-btn ${paymentMethod === method ? 'selected' : ''}`}
+                    onClick={() => {
+                      setPaymentMethod(method);
+                      if (method !== 'CASH') setAmountTendered(grandTotal.toString());
+                    }}
+                  >
+                    {method}
+                  </button>
+                ))}
+              </div>
+
+              {paymentMethod !== 'CASH' && (
+                <div className="tendered-field-group">
+                  <label className="field-label" htmlFor="modal-input-payment-ref">{paymentMethod} last 4 digits *</label>
+                  <input
+                    id="modal-input-payment-ref"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    className="form-control"
+                    placeholder="Enter last 4 digits"
+                    value={paymentReference}
+                    onChange={(event) => setPaymentReference(event.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </div>
+              )}
+
+              {paymentMethod === 'CASH' && (
+                <div className="tendered-field-group">
+                  <label className="field-label" htmlFor="modal-input-amount-tendered">Amount received</label>
+                  <div className="money-input-wrapper">
+                    <span className="money-input-prefix" aria-hidden="true">₱</span>
+                    <input
+                      id="modal-input-amount-tendered"
+                      type="text"
+                      inputMode="decimal"
+                      className="input-money"
+                      placeholder="0.00"
+                      value={formatTenderedInput(amountTendered, !isAmountTenderedFocused)}
+                      autoFocus
+                      onFocus={() => setIsAmountTenderedFocused(true)}
+                      onBlur={() => {
+                        setIsAmountTenderedFocused(false);
+                        if (amountTendered !== '') setAmountTendered(Number(amountTendered).toFixed(2));
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && isPaymentValid) {
+                          event.preventDefault();
+                          handleCheckout();
+                        }
+                      }}
+                      onChange={(event) => {
+                        const rawValue = event.target.value.replace(/,/g, '');
+                        if (/^\d*(?:\.\d{0,2})?$/.test(rawValue)) setAmountTendered(rawValue);
+                      }}
+                    />
+                  </div>
+                  <div className="payment-modal-quick-cash">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleQuickCash('exact')}>Exact</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleQuickCash(100)}>₱100</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleQuickCash(500)}>₱500</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleQuickCash(1000)}>₱1,000</button>
+                  </div>
+                  <div className="payment-modal-change">
+                    <span>Change due</span>
+                    <strong>{formatCurrency(changeDue)}</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="payment-modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setIsPaymentModalOpen(false)}>Cancel</button>
+              <button type="button" className="btn btn-checkout" onClick={handleCheckout} disabled={!isPaymentValid || isSubmitting}>
+                {isSubmitting ? 'Processing...' : 'Complete payment'}
+              </button>
+            </div>
+            <div className="payment-modal-hint">Enter complete payment &nbsp; • &nbsp; Esc close</div>
+          </div>
+        </div>
+      )}
       <div className="pos-layout">
       {/* LEFT SECTION: PRODUCT SEARCH, BARCODE SCANNER & SHOPPING CART */}
       <div className="counter-workflow-column">
@@ -684,6 +989,24 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
           </form>
           <div className="counter-header-actions">
             <button
+              type="button"
+              className="btn btn-secondary btn-sm camera-scan-button"
+              onClick={() => setIsCameraScannerOpen(true)}
+              disabled={posLocked}
+              title="Scan a product barcode with this device's camera"
+            >
+              Scan with camera
+            </button>
+            {isProductSearchOpen && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => { setSearchQuery(''); setIsProductSearchOpen(false); }}
+              >
+                Close Search
+              </button>
+            )}
+            <button
               id="btn-clear-cart"
               className="btn btn-secondary btn-sm"
               onClick={handleClearCart}
@@ -718,6 +1041,72 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
             )}
           </div>
         )}
+
+        {!searchQuery.trim() && (
+          <div className="register-quick-add" aria-label="Quick add products">
+            <div className="register-section-heading">
+              <span>QUICK PRODUCT ENTRY</span>
+              <small>Tap a product to add it to the sale</small>
+            </div>
+            <div className="register-product-grid">
+              {quickAddProducts.map((product) => (
+                <button
+                  type="button"
+                  key={product.id}
+                  className="register-product-button"
+                  onClick={() => addProductToCart(product)}
+                  disabled={maxPaidQuantity(product) < 1}
+                  title={`${product.name} · ${formatCurrency(product.sellingPrice)}`}
+                >
+                  <strong>{product.name}</strong>
+                  <span>{formatCurrency(product.sellingPrice)}</span>
+                </button>
+              ))}
+              {quickAddProducts.length === 0 && (
+                <div className="register-products-loading">Loading product list…</div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="legacy-register-stage" aria-label="Register display">
+          <div className="legacy-register-heading">
+            <span className="legacy-store-name">JAT MARKETING</span>
+            <span className="legacy-register-meta">
+              COUNTER 1&nbsp; | &nbsp;{registerClock.toLocaleTimeString('en-PH', { hour12: true })}&nbsp; | &nbsp;{registerClock.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}
+            </span>
+          </div>
+          <div className="legacy-register-empty-space">
+            {cart.length > 0 ? (
+              <div className="legacy-live-scan-card" aria-live="polite">
+                <strong>{lastScannedItem.product.name}</strong>
+                <div className="legacy-live-scan-data">
+                  <span>PRICE <b>{formatCurrency(lastScannedItem.unitPrice)}</b></span>
+                  <span>QTY <b>{lastScannedItem.quantity}</b></span>
+                  <span>BARCODE <b>{lastScannedItem.product.barcode || '—'}</b></span>
+                </div>
+                <button type="button" className="legacy-camera-scan-button" onClick={() => setIsCameraScannerOpen(true)} disabled={posLocked}>
+                  Scan next item with camera
+                </button>
+              </div>
+            ) : (
+              <div className="legacy-scan-idle" aria-live="polite">
+                <span>NO ITEMS ADDED</span>
+                <strong>Scan or add a product to begin</strong>
+                <button type="button" className="legacy-camera-scan-button" onClick={() => setIsCameraScannerOpen(true)} disabled={posLocked}>
+                  Scan with camera
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="legacy-register-readout">
+            <small>LAST SCANNED ITEM</small>
+            <strong>{cart.length ? lastScannedItem.product.name : 'READY FOR NEXT ITEM'}</strong>
+            {cart.length > 0 && (
+              <span>{`${lastScannedItem.quantity} ${lastScannedItem.product.unit || 'PC'}`}</span>
+            )}
+          </div>
+        </div>
 
         {/* Messages */}
         {errorMessage && (
@@ -812,8 +1201,86 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
       {/* RIGHT SECTION: ORDER SUMMARY & CHECKOUT */}
       <section className="pos-panel summary-panel" aria-label="Order Summary and Checkout Section">
         <div className="pos-panel-header">
-          <span className="pos-panel-title">Order Summary</span>
-          <span className="badge-tag">{cart.length} items</span>
+          <div className="legacy-summary-title">
+            <strong>TRANSACTION</strong>
+          </div>
+          <div className="legacy-summary-meta">
+            <span>{(user?.fullName || user?.username || 'CASHIER').toUpperCase()}</span>
+          </div>
+        </div>
+
+        <div className={`legacy-register-cart ${isTransactionEditMode ? 'is-edit-mode' : ''}`} aria-label="Current transaction">
+          <div className="legacy-cart-heading"><span>ITEM</span><span>QTY</span><span>AMOUNT</span>{isTransactionEditMode && <span>ACTION</span>}</div>
+          {cart.length === 0 ? (
+            <div className="legacy-cart-empty">NO ITEMS SCANNED</div>
+          ) : (
+            cart.map((item, index) => (
+              <div
+                className={`legacy-cart-row ${lastScannedItem?.product.id === item.product.id ? 'is-selected' : ''}`}
+                key={`legacy-${item.product.id}-${index}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => setLastAddedProductId(item.product.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setLastAddedProductId(item.product.id);
+                  }
+                }}
+                aria-label={`Show ${item.product.name}`}
+              >
+                <span className="legacy-cart-name">{item.product.name}</span>
+                {isTransactionEditMode ? (
+                  <span className="legacy-cart-quantity">
+                    <button
+                      type="button"
+                      className="legacy-qty-button"
+                      aria-label={`Decrease quantity for ${item.product.name}`}
+                      onClick={() => stepQuantity(item.product.id, item.quantity - (isWeightProduct(item.product) ? 0.1 : 1))}
+                      disabled={item.isReward || item.quantity <= (isWeightProduct(item.product) ? 0.1 : 1)}
+                    >−</button>
+                    <input
+                      type="number"
+                      className="legacy-qty-input"
+                      aria-label={`Quantity for ${item.product.name}`}
+                      min={isWeightProduct(item.product) ? '0.001' : '1'}
+                      step={isWeightProduct(item.product) ? '0.001' : '1'}
+                      max={maxPaidQuantity(item.product)}
+                      value={quantityDrafts[item.product.id] ?? item.quantity}
+                      onChange={(event) => handleQuantityInput(item.product.id, event.target.value)}
+                      onBlur={() => commitQuantityInput(item.product.id)}
+                      disabled={item.isReward}
+                    />
+                    <button
+                      type="button"
+                      className="legacy-qty-button"
+                      aria-label={`Increase quantity for ${item.product.name}`}
+                      onClick={() => stepQuantity(item.product.id, item.quantity + (isWeightProduct(item.product) ? 0.1 : 1))}
+                      disabled={item.isReward || item.quantity >= item.product.stockQuantity}
+                    >+</button>
+                  </span>
+                ) : (
+                  <span className="legacy-cart-quantity-value">{item.quantity}</span>
+                )}
+                <b>{formatCurrency(item.lineTotal)}</b>
+                {isTransactionEditMode && (
+                  <button
+                    type="button"
+                    className="legacy-remove-button"
+                    onClick={() => handleRemoveItem(item.product.id)}
+                    aria-label={`Remove ${item.product.name}`}
+                  >
+                    REMOVE
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="legacy-total-display" aria-label="Transaction total">
+          <span>TOTAL</span>
+          <strong>{formatCurrency(grandTotal)}</strong>
         </div>
 
         {/* Calculation Rows */}
@@ -1114,14 +1581,10 @@ export default function CounterPOSPage({ storeInfo, cashDrawerOpen = true, onOpe
         onClose={() => setCompletedSale(null)}
         onAfterPrint={() => {
           setCompletedSale(null);
-          setSuccessMessage(pendingSuccessMessage);
-          setPendingSuccessMessage('');
           focusProductInput();
         }}
         onNewSale={() => {
           setCompletedSale(null);
-          setSuccessMessage(pendingSuccessMessage);
-          setPendingSuccessMessage('');
           focusProductInput();
         }}
       />

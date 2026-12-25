@@ -8,12 +8,12 @@ exports.getSettings = async (req, res, next) => {
     if (!settings) {
       settings = await prisma.storeSettings.create({
         data: {
-          storeName: 'MONA',
+          storeName: 'JAT MARKETING',
           storeAddress: '123 Market Avenue, Metro Manila',
           phone: '+63 912 345 6789',
           taxRate: 0.00,
           currencySymbol: '₱',
-          receiptFooter: 'Thank you for shopping at MONA! Please come again.',
+          receiptFooter: 'Thank you for shopping at JAT MARKETING! Please come again.',
           receiptPaperWidth: '80mm',
           loyaltyPointsPerHundred: 1.00,
           systemActive: true,
@@ -23,13 +23,13 @@ exports.getSettings = async (req, res, next) => {
           posCreationDate: new Date('2026-05-31T00:00:00.000Z'),
         },
       });
-    } else if (settings.storeName === 'Metro Pink Supermart') {
-      // Migrate databases created with the original demo store name.
+    } else if (settings.storeName === 'Metro Pink Supermart' || settings.storeName === 'MONA') {
+      // Migrate databases created with the original demo store names.
       settings = await prisma.storeSettings.update({
         where: { id: settings.id },
         data: {
-          storeName: 'MONA',
-          receiptFooter: 'Thank you for shopping at MONA! Please come again.',
+          storeName: 'JAT MARKETING',
+          receiptFooter: 'Thank you for shopping at JAT MARKETING! Please come again.',
         },
       });
     }

@@ -32,7 +32,7 @@ export default function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'var(--soft-pink-bg)',
+        backgroundColor: 'var(--soft-blue-bg)',
         padding: '20px',
       }}
     >
@@ -48,10 +48,10 @@ export default function LoginPage() {
       >
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <img
-            src="/mona-removebg-preview.png"
-            alt="Mona's Grocery Store logo"
+            src="/jat-pos-logo.svg"
+            alt="JAT POS logo"
             style={{
-              width: '92px',
+              width: '220px',
               height: '92px',
               objectFit: 'contain',
               display: 'block',
@@ -62,14 +62,14 @@ export default function LoginPage() {
             style={{
               fontSize: '22px',
               fontWeight: '800',
-              color: 'var(--dark-pink)',
+              color: 'var(--navy)',
               marginBottom: '4px',
             }}
           >
-            Mona's Grocery Store
+            JAT MARKETING
           </h1>
           <p style={{ color: 'var(--secondary-text)', fontSize: '13px' }}>
-            Reymond Buque Store Point of Sale
+            Point of Sale System
           </p>
         </div>
 

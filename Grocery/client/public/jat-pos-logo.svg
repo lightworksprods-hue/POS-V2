@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
+  <title id="title">JAT POS logo</title>
+  <desc id="desc">A navy and cyan retail point of sale logo for JAT POS.</desc>
+  <defs>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b4f91"/>
+      <stop offset="1" stop-color="#0b2d63"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="204" height="204" rx="42" fill="url(#badge)" stroke="#72abd5" stroke-width="8"/>
+  <path d="M55 62h110M55 91h110M55 120h62" fill="none" stroke="#2ad6f4" stroke-width="12" stroke-linecap="round"/>
+  <path d="M139 120l25 25-38 38" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="250" y="112" fill="#0b2d63" font-family="Arial, Helvetica, sans-serif" font-size="78" font-weight="900" letter-spacing="3">JAT</text>
+  <text x="254" y="174" fill="#078eae" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="800" letter-spacing="8">POS</text>
+</svg>

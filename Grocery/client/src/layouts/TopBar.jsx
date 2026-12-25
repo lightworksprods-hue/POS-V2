@@ -193,7 +193,7 @@ export default function TopBar({ storeInfo, activeTab, setActiveTab, theme, onTo
             <div className="modal-body logout-body">
               <div className="logout-icon">↪</div>
               <div>
-                <h2>Leave MONA POS?</h2>
+                <h2>Leave JAT POS?</h2>
                 <p>Your current session will be signed out securely.</p>
               </div>
             </div>

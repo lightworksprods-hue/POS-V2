@@ -1,5 +1,5 @@
-const CACHE_NAME = 'mona-pos-shell-v5';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/mona-removebg-preview.png'];
+const CACHE_NAME = 'jat-pos-shell-v1';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/jat-pos-logo.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));

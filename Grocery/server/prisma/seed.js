@@ -10,17 +10,17 @@ async function main() {
   const storeSettings = await prisma.storeSettings.upsert({
     where: { id: 'default-store-settings' },
       update: {
-        storeName: 'MONA',
-        receiptFooter: 'Thank you for shopping at MONA! Please come again.',
+        storeName: 'JAT MARKETING',
+        receiptFooter: 'Thank you for shopping at JAT MARKETING! Please come again.',
       },
     create: {
       id: 'default-store-settings',
-      storeName: 'MONA',
+      storeName: 'JAT MARKETING',
       storeAddress: '88 Ayala Ave, Makati, Metro Manila',
       phone: '(02) 8812-3456 / 0917-123-4567',
       taxRate: 12.00, // 12% VAT in Philippines
       currencySymbol: '₱',
-      receiptFooter: 'Thank you for shopping at MONA! Please come again.',
+      receiptFooter: 'Thank you for shopping at JAT MARKETING! Please come again.',
     },
   });
   console.log('Created Store Settings:', storeSettings.storeName);

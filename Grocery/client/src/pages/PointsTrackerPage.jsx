@@ -43,7 +43,7 @@ export default function PointsTrackerPage() {
   return (
     <main className="points-tracker-page">
       <section className="points-tracker-card" aria-labelledby="points-tracker-title">
-        <div className="points-tracker-brand">MONA</div>
+        <div className="points-tracker-brand">JAT POS</div>
         <h1 id="points-tracker-title">Check your points</h1>
         <p className="points-tracker-intro">
           Enter the phone number you used at checkout to view your loyalty points balance.
