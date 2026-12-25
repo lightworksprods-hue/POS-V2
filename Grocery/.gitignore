@@ -1,0 +1,7 @@
+.git-Mona-backup/
+server/.env
+client/.env
+**/node_modules/
+hardware-bridge/pkg-cache/
+e -i --root
+.gitignoree
