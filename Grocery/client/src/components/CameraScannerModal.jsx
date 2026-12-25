@@ -66,10 +66,8 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
   const [cameraError, setCameraError] = useState('');
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
   const [showScannedCart, setShowScannedCart] = useState(false);
-  const [scanNotice, setScanNotice] = useState('');
   const [cameraBackdrop, setCameraBackdrop] = useState('');
   const [showCartFlyAnimation, setShowCartFlyAnimation] = useState(false);
-  const scanNoticeTimerRef = useRef(null);
   const cameraBackdropTimerRef = useRef(null);
   const cartFlyAnimationTimerRef = useRef(null);
 
@@ -88,10 +86,7 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
     setShowCartFlyAnimation(false);
 
     const handleCartItemAdded = () => {
-      setScanNotice('Added to cart');
       setShowCartFlyAnimation(true);
-      window.clearTimeout(scanNoticeTimerRef.current);
-      scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
       window.clearTimeout(cartFlyAnimationTimerRef.current);
       cartFlyAnimationTimerRef.current = window.setTimeout(() => setShowCartFlyAnimation(false), 760);
     };
@@ -129,9 +124,6 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
 
             try {
               playBarcodeBeep();
-              setScanNotice('Adding to cart...');
-              window.clearTimeout(scanNoticeTimerRef.current);
-              scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
               onScanSuccessRef.current(code);
             } catch (error) {
               console.warn('Barcode scan handling failed:', error);
@@ -174,7 +166,6 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
     return () => {
       isActive = false;
       window.clearTimeout(scanResetTimerRef.current);
-      window.clearTimeout(scanNoticeTimerRef.current);
       window.clearTimeout(cartFlyAnimationTimerRef.current);
       window.clearInterval(cameraBackdropTimerRef.current);
       window.removeEventListener('pos-cart-item-added', handleCartItemAdded);
@@ -224,9 +215,6 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
       setCameraError(`Barcode found: ${decodedText}`);
       await photoScanner.clear().catch(() => {});
       playBarcodeBeep();
-      setScanNotice('Adding to cart...');
-      window.clearTimeout(scanNoticeTimerRef.current);
-      scanNoticeTimerRef.current = window.setTimeout(() => setScanNotice(''), 1800);
       onScanSuccessRef.current(decodedText);
       window.setTimeout(() => onCloseRef.current(), 760);
     } catch (error) {
@@ -256,7 +244,6 @@ function CameraScannerModalContent({ isOpen, onClose, onScanSuccess, cartItems =
         <div className="camera-scan-blur camera-scan-blur-left" aria-hidden="true"></div>
         <div className="camera-scan-blur camera-scan-blur-right" aria-hidden="true"></div>
         <div id="camera-photo-reader" className="camera-photo-reader" aria-hidden="true"></div>
-        {scanNotice && <div className="camera-scan-notice" role="status">✓ {scanNotice}</div>}
         {showCartFlyAnimation && (
           <div className="camera-cart-fly" aria-hidden="true">
             <span className="camera-cart-fly-product">

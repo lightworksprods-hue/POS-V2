@@ -4456,6 +4456,154 @@ html[data-theme='dark'] textarea::placeholder {
   .sales-mix-item { min-width: 40%; }
 }
 
+/* Mobile transaction history polish */
+@media (max-width: 700px) {
+  .app-transactions .main-viewport {
+    min-height: 100svh;
+    padding: 10px 8px 112px;
+    background: #f3f6fb;
+  }
+
+  .app-transactions .transactions-page {
+    gap: 12px !important;
+    min-width: 0;
+  }
+
+  .app-transactions .transactions-page > .pos-panel-header {
+    display: block;
+    padding: 15px;
+    border: 1px solid #d8e3f1;
+    border-radius: 14px !important;
+    background: #fff;
+    box-shadow: 0 5px 16px rgba(15, 45, 97, .07);
+  }
+
+  .app-transactions .transactions-page > .pos-panel-header .pos-panel-title {
+    margin: 0 0 12px;
+    color: #102b55;
+    font-size: 17px !important;
+    letter-spacing: .08em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+
+  .app-transactions .report-toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .app-transactions .report-toolbar-actions .btn {
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+
+  .app-transactions .report-toolbar-actions .export-toolbar-divider {
+    display: none;
+  }
+
+  .app-transactions .transaction-filters {
+    gap: 11px;
+    padding: 14px;
+    border: 1px solid #d8e3f1;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 5px 16px rgba(15, 45, 97, .07);
+  }
+
+  .app-transactions .transaction-filters .filter-field {
+    gap: 5px;
+  }
+
+  .app-transactions .transaction-filters .filter-field > span {
+    color: #244976;
+    font-size: 9px;
+    letter-spacing: .08em;
+  }
+
+  .app-transactions .transaction-filters .form-control,
+  .app-transactions .transaction-filters .search-input {
+    min-height: 38px;
+    padding: 0 10px;
+    border-color: #b9cde7;
+    border-radius: 7px;
+    background: #f8fbff;
+    font-size: 12px;
+  }
+
+  .app-transactions .transaction-filters .date-range-inputs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .app-transactions .transaction-filters .date-range-inputs > span {
+    display: none;
+  }
+
+  .app-transactions .sales-overview-grid {
+    gap: 8px;
+  }
+
+  .app-transactions .sales-overview-card {
+    min-height: 91px;
+    box-sizing: border-box;
+    padding: 12px;
+    border-color: #c9d9ec;
+    border-radius: 11px;
+    box-shadow: 0 3px 10px rgba(15, 45, 97, .04);
+  }
+
+  .app-transactions .sales-overview-card span {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  .app-transactions .sales-overview-card strong {
+    margin: 6px 0 3px;
+    font-size: 17px;
+  }
+
+  .app-transactions .sales-overview-card small {
+    display: block;
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .app-transactions .sales-table-panel {
+    border: 1px solid #d8e3f1;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 5px 16px rgba(15, 45, 97, .07);
+  }
+
+  .app-transactions .sales-table-heading {
+    align-items: center;
+    padding: 14px;
+  }
+
+  .app-transactions .sales-table-heading h2 {
+    margin-top: 4px;
+    font-size: 16px;
+  }
+
+  .app-transactions .sales-table-count {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .app-transactions .sales-table-panel .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-transactions .sales-table-panel .pos-table {
+    min-width: 860px;
+  }
+}
+
 /* Modern dashboard chart treatment */
 .report-chart-panel {
   position: relative;

@@ -495,7 +495,7 @@ export default function App() {
           {activeTab === 'utang' && !isSuperAdmin && <UtangTrackerPage />}
           {activeTab === 'reports' && isAdmin && <ReportsPage storeInfo={storeInfo} />}
           {activeTab === 'settings' && isAdmin && (
-            <SettingsPage storeInfo={storeInfo} onStoreUpdate={setStoreInfo} />
+            <SettingsPage storeInfo={storeInfo} onStoreUpdate={setStoreInfo} onNavigate={setActiveTab} />
           )}
         </Suspense>
       </main>

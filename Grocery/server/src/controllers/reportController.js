@@ -79,7 +79,11 @@ exports.getDashboardStats = async (req, res, next) => {
     const todayItemsSold = Number(itemSummary._sum.quantity || 0);
     let todayEstimatedProfit = Number(profitSummary[0]?.profit || 0);
     const todayRefundedTotal = Number(refundSummary._sum.amount || 0);
-    const todaySalesTotal = Math.max(0, grossTodaySalesTotal - todayRefundedTotal);
+    // The dashboard card is labelled "Total Sales (Today)" and should match
+    // the transaction ledger's recorded sale totals. Refunds are reported
+    // separately instead of making a completed sale appear as zero sales.
+    const todaySalesTotal = grossTodaySalesTotal;
+    const todayNetSalesTotal = Math.max(0, grossTodaySalesTotal - todayRefundedTotal);
     todayEstimatedProfit = Math.max(0, todayEstimatedProfit - todayRefundedTotal);
 
     const transactionCount = salesSummary._count._all;
@@ -135,6 +139,7 @@ exports.getDashboardStats = async (req, res, next) => {
         today: {
           salesTotal: todaySalesTotal,
           grossSalesTotal: grossTodaySalesTotal,
+          netSalesTotal: todayNetSalesTotal,
           refundedTotal: todayRefundedTotal,
           transactionCount,
           itemsSold: todayItemsSold,

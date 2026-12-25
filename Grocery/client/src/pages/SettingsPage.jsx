@@ -28,7 +28,7 @@ function printCustomerBarcode(customer) {
   printWindow.document.close();
 }
 
-export default function SettingsPage({ storeInfo, onStoreUpdate }) {
+export default function SettingsPage({ storeInfo, onStoreUpdate, onNavigate }) {
   const { isSuperAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('mona-settings-tab') || 'store'); // 'store' | 'users' | 'devices' | 'customers' | 'rewards' | 'subscriptions'
   const [formData, setFormData] = useState({
@@ -331,6 +331,13 @@ export default function SettingsPage({ storeInfo, onStoreUpdate }) {
       <div className="pos-panel-header" style={{ borderRadius: 'var(--radius-sm)' }}>
         <h1 className="pos-panel-title" style={{ fontSize: '18px' }}>Store Settings & Administration</h1>
         <div className="settings-tab-list">
+          {onNavigate && <button
+            type="button"
+            className="btn btn-secondary btn-sm settings-transactions-link"
+            onClick={() => onNavigate('transactions')}
+          >
+            Transactions
+          </button>}
           <button
             className={`btn ${activeTab === 'store' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
             onClick={() => setActiveTab('store')}

@@ -286,7 +286,7 @@ export default function TransactionsPage({ storeInfo }) {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="transactions-page" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="pos-panel-header" style={{ borderRadius: 'var(--radius-sm)' }}>
         <h1 className="pos-panel-title" style={{ fontSize: '18px' }}>Sales & Transaction History</h1>
         <div className="report-toolbar-actions">
