@@ -128,7 +128,6 @@ export default function CashDrawerPage({ onSessionChange }) {
     <section className="cash-drawer-page">
       <div className="cash-drawer-header">
         <div>
-          <p className="eyebrow">CASH MANAGEMENT</p>
           <h1>Cash Drawer</h1>
           <p>Follow the steps below to start, manage, and close your shift.</p>
         </div>

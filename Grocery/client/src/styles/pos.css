@@ -787,6 +787,106 @@ html[data-theme='dark'] .pos-lock-overlay {
   }
 }
 
+/* Cash drawer mobile workspace: use the phone width and stack every action. */
+@media (max-width: 700px) {
+  .app-cash .main-viewport {
+    min-height: 100dvh;
+    padding: 16px 12px 104px;
+    background: #f3f7fc;
+  }
+
+  .app-cash .cash-drawer-page {
+    width: 100%;
+    gap: 14px;
+  }
+
+  .app-cash .cash-drawer-header {
+    gap: 9px;
+    padding: 2px 2px 4px;
+  }
+
+  .app-cash .cash-drawer-header h1 {
+    color: #102d61;
+    font-size: 28px;
+  }
+
+  .app-cash .cash-drawer-header p:not(.eyebrow) {
+    color: #5d7190;
+    font-size: 12px;
+  }
+
+  .app-cash .cash-open-card,
+  .app-cash .cash-history-panel,
+  .app-cash .cash-movements-panel,
+  .app-cash .cash-step-card {
+    border: 1px solid #d4e1f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(24, 55, 96, .09);
+  }
+
+  .app-cash .cash-open-card {
+    padding: 0 14px 16px;
+  }
+
+  .app-cash .cash-open-card .pos-panel-header,
+  .app-cash .cash-history-panel .pos-panel-header,
+  .app-cash .cash-movements-panel .pos-panel-header {
+    padding: 14px;
+  }
+
+  .app-cash .cash-open-card .pos-panel-header h2,
+  .app-cash .cash-history-panel .pos-panel-header h2,
+  .app-cash .cash-movements-panel .pos-panel-header h2 {
+    color: #102d61;
+    font-size: 17px;
+  }
+
+  .app-cash .cash-step-note {
+    margin: 0 0 14px;
+    padding: 10px 11px;
+    background: #eaf3ff;
+    color: #486684;
+    font-size: 11px;
+  }
+
+  .app-cash .cash-form-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .app-cash .cash-form-row label {
+    gap: 6px;
+    color: #244b78;
+    font-size: 11px;
+  }
+
+  .app-cash .cash-form-row .form-control {
+    width: 100%;
+    min-height: 42px;
+    border-color: #a9c7e8;
+    background: #f8fbff;
+    color: #102d61;
+  }
+
+  .app-cash .cash-form-row .btn {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 2px;
+    background: #1558b8;
+  }
+
+  .app-cash .cash-history-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 0 0 14px 14px;
+  }
+
+  .app-cash .cash-history-table {
+    min-width: 680px;
+  }
+}
+
 /* Weight dialog refinement */
 .modal-overlay {
   background: rgba(15, 23, 42, 0.58);
