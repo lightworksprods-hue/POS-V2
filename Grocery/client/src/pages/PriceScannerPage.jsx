@@ -95,21 +95,37 @@ export default function PriceScannerPage() {
         </header>
 
         <form className="price-scanner-input-row" onSubmit={lookupProduct}>
-          <input
-            ref={inputRef}
-            value={barcode}
-            onChange={(event) => {
-              setBarcode(event.target.value);
-              setProduct(null);
-              setSearchResults([]);
-            }}
-            placeholder="Scan barcode or search product name / SKU"
-            autoComplete="off"
-            inputMode="numeric"
-            aria-label="Product barcode"
-          />
+          <div className="price-scanner-input-wrap">
+            <input
+              ref={inputRef}
+              value={barcode}
+              onChange={(event) => {
+                setBarcode(event.target.value);
+                setProduct(null);
+                setSearchResults([]);
+              }}
+              placeholder="Scan barcode or search product name / SKU"
+              autoComplete="off"
+              inputMode="numeric"
+              aria-label="Product barcode"
+            />
+            <button
+              type="button"
+              className="price-scanner-clear-button"
+              onClick={() => {
+                setBarcode('');
+                setProduct(null);
+                setSearchResults([]);
+                setMessage('Scan a barcode to check the price');
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear price checker input"
+              title="Clear"
+            >
+              ×
+            </button>
+          </div>
           <button type="button" className="price-scanner-camera-button" onClick={scanWithCamera}>Scan barcode</button>
-          <button type="submit" disabled={isLoading}>{isLoading ? 'Checking…' : 'Check price'}</button>
         </form>
 
         {searchResults.length > 0 && (
