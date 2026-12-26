@@ -48,6 +48,7 @@ export default function App() {
   const [failedSales, setFailedSales] = useState(() => getFailedSales().length);
   const [queueVersion, setQueueVersion] = useState(0);
   const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
+  const [isSettingsButtonAnimating, setIsSettingsButtonAnimating] = useState(false);
   const [requestedSettingsTab, setRequestedSettingsTab] = useState('store');
   const [isMobileScannerOpen, setIsMobileScannerOpen] = useState(false);
   const [mobileScannedCart, setMobileScannedCart] = useState([]);
@@ -77,6 +78,12 @@ export default function App() {
     if (isMobileScannerOpenRef.current) setIsMobileScannerOpen(false);
     setActiveTab('pos');
     window.setTimeout(() => window.dispatchEvent(new Event('focus-pos-cart')), 0);
+  };
+
+  const toggleShortcutMenu = () => {
+    setIsSettingsButtonAnimating(true);
+    window.setTimeout(() => setIsSettingsButtonAnimating(false), 600);
+    setIsShortcutMenuOpen((isOpen) => !isOpen);
   };
 
   useEffect(() => {
@@ -124,7 +131,14 @@ export default function App() {
       openMobileScanner(event.detail?.onScanSuccess || null, false);
     };
     window.addEventListener('open-product-barcode-scanner', handleProductBarcodeScanner);
-    return () => window.removeEventListener('open-product-barcode-scanner', handleProductBarcodeScanner);
+    const handlePriceCheckerScanner = (event) => {
+      openMobileScanner(event.detail?.onScanSuccess || null, false);
+    };
+    window.addEventListener('open-price-checker-scanner', handlePriceCheckerScanner);
+    return () => {
+      window.removeEventListener('open-product-barcode-scanner', handleProductBarcodeScanner);
+      window.removeEventListener('open-price-checker-scanner', handlePriceCheckerScanner);
+    };
   }, []);
 
   useEffect(() => {
@@ -407,6 +421,23 @@ export default function App() {
     { tab: 'logout', label: 'Sign out', available: true },
   ].filter((item) => item.available);
 
+  const shortcutMenuIcon = (item) => ({
+    pos: 'POS',
+    cash: 'CASH',
+    transactions: 'TXN',
+    store: 'STORE',
+    users: 'USERS',
+    devices: 'DEV',
+    customers: 'CRM',
+    rewards: 'REWARD',
+    'price-checker': 'PRICE',
+    products: 'ITEMS',
+    inventory: 'STOCK',
+    utang: 'UTANG',
+    reports: 'REPORT',
+    logout: 'EXIT',
+  })[item.settingsTab || item.tab] || '•';
+
   return (
     <div className={`app-container app-${activeTab}`}>
       {isMobileScannerOpen && (
@@ -434,7 +465,6 @@ export default function App() {
           <div className="shortcut-menu-dialog" onMouseDown={(event) => event.stopPropagation()}>
             <div className="shortcut-menu-header">
               <div>
-                <span>QUICK ACCESS</span>
                 <h2 id="shortcut-menu-title">Settings & Tools</h2>
               </div>
               <button type="button" onClick={() => setIsShortcutMenuOpen(false)} aria-label="Close menu">×</button>
@@ -454,12 +484,11 @@ export default function App() {
                     }
                   }}
                 >
-                  <span className="shortcut-menu-index">{index + 1}</span>
+                  <span className="shortcut-menu-index" aria-hidden="true">{shortcutMenuIcon(item)}</span>
                   <span>{item.label}</span>
                 </button>
               ))}
             </div>
-            <div className="shortcut-menu-footer">Press Esc to close</div>
           </div>
         </div>
       )}
@@ -510,13 +539,13 @@ export default function App() {
       </main>
 
       <nav className={`mobile-pos-nav app-mobile-pos-nav ${isMobileNavHidden ? 'is-hidden' : ''}`} aria-label="Mobile POS navigation">
-        <button type="button" className={`mobile-pos-nav-item ${activeTab === 'home' ? 'is-active' : ''}`} onClick={() => setActiveTab('home')} aria-label="Home">
+        <button type="button" className={`mobile-pos-nav-item ${!isShortcutMenuOpen && activeTab === 'home' ? 'is-active' : ''}`} onClick={() => setActiveTab('home')} aria-label="Home">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" /></svg>
           <span>Home</span>
         </button>
         <button
           type="button"
-          className={`mobile-pos-nav-item mobile-pos-cart-nav${activeTab === 'pos' ? ' is-active' : ''}${isCartBadgeAnimating ? ' is-cart-updated' : ''}`}
+          className={`mobile-pos-nav-item mobile-pos-cart-nav${!isShortcutMenuOpen && activeTab === 'pos' ? ' is-active' : ''}${isCartBadgeAnimating ? ' is-cart-updated' : ''}`}
           onClick={openMobileCart}
           aria-label="Open cart"
         >
@@ -530,7 +559,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          className={`mobile-pos-nav-item ${activeTab === 'utang' ? 'is-active' : ''}`}
+          className={`mobile-pos-nav-item ${!isShortcutMenuOpen && activeTab === 'utang' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('utang')}
           aria-label="Open Utang Tracker"
         >
@@ -539,8 +568,8 @@ export default function App() {
         </button>
         <button
           type="button"
-          className={`mobile-pos-nav-item ${activeTab === 'settings' ? 'is-active' : ''}`}
-          onClick={() => setIsShortcutMenuOpen(true)}
+          className={`mobile-pos-nav-item ${activeTab === 'settings' ? 'is-active' : ''}${isShortcutMenuOpen ? ' is-menu-open' : ''}${isSettingsButtonAnimating ? ' is-settings-animating' : ''}`}
+          onClick={toggleShortcutMenu}
           aria-label="Open settings"
         >
           <svg className="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.02-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.4 7.4 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.6.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.08.65-.08.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.14.24.43.34.7.22l2.49-1c.52.4 1.09.73 1.69.98l.38 2.65c.04.28.28.49.56.49h4c.28 0 .52-.21.56-.49l.38-2.65c.6-.25 1.17-.58 1.69-.98l2.49 1c.27.11.56.02.7-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z" /></svg>

@@ -43,9 +43,9 @@ export default function PriceScannerPage() {
     return undefined;
   }, [barcode, catalogProducts, product]);
 
-  const lookupProduct = async (event) => {
+  const lookupProduct = async (event, scannedCode = barcode.trim()) => {
     event?.preventDefault();
-    const code = barcode.trim();
+    const code = scannedCode;
     if (!code) return;
 
     setIsLoading(true);
@@ -74,6 +74,17 @@ export default function PriceScannerPage() {
     }
   };
 
+  const scanWithCamera = () => {
+    window.dispatchEvent(new CustomEvent('open-price-checker-scanner', {
+      detail: {
+        onScanSuccess: (code) => {
+          setBarcode(code);
+          lookupProduct(null, code);
+        },
+      },
+    }));
+  };
+
   return (
     <main className="price-scanner-page">
       <div className="price-scanner-shell">
@@ -97,6 +108,7 @@ export default function PriceScannerPage() {
             inputMode="numeric"
             aria-label="Product barcode"
           />
+          <button type="button" className="price-scanner-camera-button" onClick={scanWithCamera}>Scan barcode</button>
           <button type="submit" disabled={isLoading}>{isLoading ? 'Checking…' : 'Check price'}</button>
         </form>
 

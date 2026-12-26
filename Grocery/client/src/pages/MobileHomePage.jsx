@@ -10,6 +10,7 @@ function ActionIcon({ type }) {
     inventory: <><path d="M3 9.5 12 4l9 5.5v9.25a1.25 1.25 0 0 1-1.25 1.25H4.25A1.25 1.25 0 0 1 3 18.75V9.5Z" /><path d="M3 10h18M7 20v-6h3v6m4 0v-6h3v6" /></>,
     report: <><path d="M5 3h14v18H5z" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
     cash: <><path d="M3 8h18v11H3z" /><path d="M3 8l2-4h14l2 4M7 12h10M8 16h4" /></>,
+    priceChecker: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5M8 10.5h5M10.5 8v5" /></>,
   };
   return <span aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">{paths[type] || paths.report}</svg></span>;
 }
@@ -194,6 +195,7 @@ export default function MobileHomePage({ user, onNavigate, isAdmin }) {
           <button type="button" onClick={() => onNavigate(isAdmin ? 'inventory' : 'products')}><ActionIcon type="inventory" /><strong>Inventory</strong></button>
           <button type="button" onClick={() => onNavigate(isAdmin ? 'reports' : 'transactions')}><ActionIcon type="report" /><strong>Reports</strong></button>
           <button type="button" onClick={() => onNavigate('cash')}><ActionIcon type="cash" /><strong>Cash Drawer</strong></button>
+          <button type="button" onClick={() => onNavigate('price-checker')}><ActionIcon type="priceChecker" /><strong>Price Checker</strong></button>
         </div>
 
         <div className="mobile-home-message">
