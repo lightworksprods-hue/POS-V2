@@ -8345,14 +8345,14 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   }
 
   .mobile-home-actions {
-    justify-content: space-between;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 8px;
   }
 
   .mobile-home-actions button {
     display: grid;
     min-width: 0;
-    flex: 1 1 0;
     justify-items: center;
     gap: 8px;
     padding: 0;
@@ -10188,6 +10188,38 @@ html[data-theme='dark'] .peak-hour-value { background: #30242c; }
   color: #acc6e2;
   font-size: 13px;
   text-align: right;
+}
+
+@media (max-width: 700px) {
+  .shortcut-menu-overlay {
+    place-items: end center;
+    padding: 12px;
+  }
+
+  .shortcut-menu-dialog {
+    width: min(100%, 430px);
+    max-height: calc(100svh - 24px);
+    border-radius: 20px;
+  }
+
+  .shortcut-menu-header {
+    padding: 20px 22px 18px;
+  }
+
+  .shortcut-menu-header h2 {
+    font-size: 22px;
+  }
+
+  .shortcut-menu-options {
+    max-height: min(58svh, 460px);
+    overflow-y: auto;
+    padding: 14px;
+  }
+
+  .shortcut-menu-options button {
+    min-height: 48px;
+    font-size: 14px;
+  }
 }
 
 .settings-rewards-view-button {

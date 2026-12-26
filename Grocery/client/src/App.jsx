@@ -48,6 +48,7 @@ export default function App() {
   const [failedSales, setFailedSales] = useState(() => getFailedSales().length);
   const [queueVersion, setQueueVersion] = useState(0);
   const [isShortcutMenuOpen, setIsShortcutMenuOpen] = useState(false);
+  const [requestedSettingsTab, setRequestedSettingsTab] = useState('store');
   const [isMobileScannerOpen, setIsMobileScannerOpen] = useState(false);
   const [mobileScannedCart, setMobileScannedCart] = useState([]);
   const [isCartBadgeAnimating, setIsCartBadgeAnimating] = useState(false);
@@ -391,14 +392,18 @@ export default function App() {
 
   const shortcutMenuItems = [
     { tab: 'pos', label: 'Counter POS', available: !isSuperAdmin && (isAdmin || cashDrawerOpen === true) },
+    { tab: 'cash', label: 'Cash Drawer', available: !isSuperAdmin },
+    { tab: 'transactions', label: 'Transactions', available: isAdmin || user?.role === 'CASHIER' },
+    { tab: 'settings', settingsTab: 'store', label: 'Store Information', available: isAdmin },
+    { tab: 'settings', settingsTab: 'users', label: 'User Accounts', available: isAdmin && !isSuperAdmin },
+    { tab: 'settings', settingsTab: 'devices', label: 'Authorized Devices', available: isAdmin && !isSuperAdmin },
+    { tab: 'settings', settingsTab: 'customers', label: 'Customers & Loyalty', available: isAdmin },
+    { tab: 'settings', settingsTab: 'rewards', label: 'Rewards Catalog', available: isAdmin && !isSuperAdmin },
     { tab: 'price-checker', label: 'Price Checker', available: !isSuperAdmin },
     { tab: 'products', label: 'Products', available: isAdmin && !isSuperAdmin },
     { tab: 'inventory', label: 'Inventory', available: isAdmin },
-    { tab: 'transactions', label: 'Transactions', available: isAdmin || user?.role === 'CASHIER' },
-    { tab: 'cash', label: 'Cash Drawer', available: !isSuperAdmin },
     { tab: 'utang', label: 'Utang Tracker', available: !isSuperAdmin },
     { tab: 'reports', label: 'Reports & Stats', available: isAdmin },
-    { tab: 'settings', label: 'Settings', available: isAdmin },
     { tab: 'logout', label: 'Sign out', available: true },
   ].filter((item) => item.available);
 
@@ -429,7 +434,8 @@ export default function App() {
           <div className="shortcut-menu-dialog" onMouseDown={(event) => event.stopPropagation()}>
             <div className="shortcut-menu-header">
               <div>
-                <h2 id="shortcut-menu-title">Settings</h2>
+                <span>QUICK ACCESS</span>
+                <h2 id="shortcut-menu-title">Settings & Tools</h2>
               </div>
               <button type="button" onClick={() => setIsShortcutMenuOpen(false)} aria-label="Close menu">×</button>
             </div>
@@ -437,12 +443,15 @@ export default function App() {
               {shortcutMenuItems.map((item, index) => (
                 <button
                   type="button"
-                  key={item.tab}
+                  key={`${item.tab}-${item.settingsTab || item.label}`}
                   className={`${activeTab === item.tab ? 'is-active' : ''}${item.tab === 'logout' ? ' is-danger' : ''}`.trim()}
                   onClick={() => {
                     setIsShortcutMenuOpen(false);
                     if (item.tab === 'logout') logout();
-                    else setActiveTab(item.tab);
+                    else {
+                      if (item.settingsTab) setRequestedSettingsTab(item.settingsTab);
+                      setActiveTab(item.tab);
+                    }
                   }}
                 >
                   <span className="shortcut-menu-index">{index + 1}</span>
@@ -495,7 +504,7 @@ export default function App() {
           {activeTab === 'utang' && !isSuperAdmin && <UtangTrackerPage />}
           {activeTab === 'reports' && isAdmin && <ReportsPage storeInfo={storeInfo} />}
           {activeTab === 'settings' && isAdmin && (
-            <SettingsPage storeInfo={storeInfo} onStoreUpdate={setStoreInfo} onNavigate={setActiveTab} />
+            <SettingsPage storeInfo={storeInfo} onStoreUpdate={setStoreInfo} onNavigate={setActiveTab} initialTab={requestedSettingsTab} />
           )}
         </Suspense>
       </main>
@@ -531,7 +540,7 @@ export default function App() {
         <button
           type="button"
           className={`mobile-pos-nav-item ${activeTab === 'settings' ? 'is-active' : ''}`}
-          onClick={() => isAdmin ? setActiveTab('settings') : setIsShortcutMenuOpen(true)}
+          onClick={() => setIsShortcutMenuOpen(true)}
           aria-label="Open settings"
         >
           <svg className="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.02-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.4 7.4 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.6.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.08.65-.08.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.14.24.43.34.7.22l2.49-1c.52.4 1.09.73 1.69.98l.38 2.65c.04.28.28.49.56.49h4c.28 0 .52-.21.56-.49l.38-2.65c.6-.25 1.17-.58 1.69-.98l2.49 1c.27.11.56.02.7-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z" /></svg>

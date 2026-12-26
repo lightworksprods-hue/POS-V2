@@ -28,9 +28,9 @@ function printCustomerBarcode(customer) {
   printWindow.document.close();
 }
 
-export default function SettingsPage({ storeInfo, onStoreUpdate, onNavigate }) {
+export default function SettingsPage({ storeInfo, onStoreUpdate, onNavigate, initialTab = 'store' }) {
   const { isSuperAdmin } = useAuth();
-  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('mona-settings-tab') || 'store'); // 'store' | 'users' | 'devices' | 'customers' | 'rewards' | 'subscriptions'
+  const [activeTab, setActiveTab] = useState(() => initialTab || localStorage.getItem('mona-settings-tab') || 'store'); // 'store' | 'users' | 'devices' | 'customers' | 'rewards' | 'subscriptions'
   const [formData, setFormData] = useState({
     storeName: '',
     storeAddress: '',
@@ -103,6 +103,10 @@ export default function SettingsPage({ storeInfo, onStoreUpdate, onNavigate }) {
     if (activeTab === 'rewards') loadRewards();
     if (activeTab === 'subscriptions') loadSubscriptions();
   }, [activeTab]);
+
+  useEffect(() => {
+    if (initialTab && initialTab !== activeTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   const loadUsers = async () => {
     try {
